@@ -1032,14 +1032,14 @@ The existing data model does not currently provide a volunteer task-assignment t
 
 ## Open Omnichannel Communication Gateway & Admin Inbox
 
-- [ ] Add additive Supabase migration for inbox threads, messages, partner API keys, delivery logs, indexes, and admin-only RLS.
-- [ ] Add normalized inbox domain service with HTML sanitization, validation, deterministic thread keys, API-key hashing, rate limiting, and SSRF-safe callback helpers.
-- [ ] Add public/partner ingestion endpoint and email webhook parser.
-- [ ] Add web-contact endpoint and reusable public contact widget.
-- [ ] Add channel adapter interfaces and explicit WhatsApp, Telegram, and Meta webhook stubs.
-- [ ] Add authenticated admin thread list, status actions, reply router, and retry endpoint.
-- [ ] Add admin Communications page and partner key management panel.
-- [ ] Add public API integration documentation page.
-- [ ] Add environment-variable documentation and targeted tests.
-- [ ] Run typecheck, lint, tests, content-date check, and production build.
-- [ ] Deploy to a Vercel preview and verify public routes; do not apply production database changes without operator action.
+- [x] Add additive Supabase migration for inbox threads, messages, partner API keys, delivery logs, indexes, and admin-only RLS.
+- [x] Add normalized inbox domain service with HTML sanitization, validation, deterministic thread keys, API-key hashing, rate limiting, and SSRF-safe callback helpers.
+- [x] Add public/partner ingestion endpoint and email webhook parser.
+- [x] Add web-contact endpoint and reusable public contact widget.
+- [x] Add channel adapter interfaces and explicit WhatsApp, Telegram, and Meta webhook stubs.
+- [x] Add authenticated admin thread list, status actions, reply router, and retry endpoint.
+- [x] Add admin Communications page and partner key management panel.
+- [x] Add public API integration documentation page.
+- [x] Add environment-variable documentation and targeted tests.
+- [x] Run typecheck, lint, tests, content-date check, and production build.
+- [x] Create a Vercel preview deployment; public route verification remains blocked by the queued/SSO-protected deployment, and production database changes remain deferred to operator action.
