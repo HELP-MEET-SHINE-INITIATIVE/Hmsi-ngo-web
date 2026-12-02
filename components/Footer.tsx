@@ -41,7 +41,7 @@ export default function Footer() {
             <Link href="/contact" className="mt-4 inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[#e1ad45]">Start a conversation <ArrowRight size={14} /></Link>
           </div>
         </div>
-        <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/15 pt-6 text-[11px] font-semibold text-white/40 sm:flex-row"><span>© {new Date().getFullYear()} Help-Meet Shine Initiative. All rights reserved.</span><span>Public information and contact routes for HMSI.</span></div>
+        <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/15 pt-6 text-[11px] font-semibold text-white/40 sm:flex-row"><span>© 2027 Help-Meet Shine Initiative. All rights reserved.</span><span>Public information and contact routes for HMSI.</span></div>
       </div>
     </footer>
   );

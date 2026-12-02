@@ -50,3 +50,9 @@ test('server-rendered SEO pages define unique canonical and OpenGraph metadata',
   }
   assert.match(story, /'@type': 'Article'/);
 });
+
+test('shared footer displays the current 2027 copyright year', () => {
+  const footer = read('components/Footer.tsx');
+  assert.match(footer, /© 2027 Help-Meet Shine Initiative\. All rights reserved\./);
+  assert.doesNotMatch(footer, /new Date\(\)\.getFullYear\(\)/);
+});
