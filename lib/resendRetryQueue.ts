@@ -9,6 +9,7 @@ export interface ResendEmailPayload {
   subject: string;
   html: string;
   text: string;
+  headers?: Record<string, string>;
   attachments?: ResendEmailAttachment[];
   idempotencyKey?: string;
 }
@@ -117,6 +118,7 @@ export async function sendResendEmailWithRetry(
           subject: payload.subject,
           html: payload.html,
           text: payload.text,
+          ...(payload.headers ? { headers: payload.headers } : {}),
           ...(payload.attachments?.length ? { attachments: payload.attachments } : {}),
         }),
       });

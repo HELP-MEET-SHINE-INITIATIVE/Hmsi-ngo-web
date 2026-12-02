@@ -1029,3 +1029,17 @@ The existing data model does not currently provide a volunteer task-assignment t
 - [ ] Commit and push only verified HMSI source changes to the configured GitHub repository.
 - [ ] Verify the resulting Vercel production deployment and live portal smoke checks without exposing secrets.
 - [ ] Record any deferred staging-only concurrency or matched-donation audit verification items.
+
+## Open Omnichannel Communication Gateway & Admin Inbox
+
+- [ ] Add additive Supabase migration for inbox threads, messages, partner API keys, delivery logs, indexes, and admin-only RLS.
+- [ ] Add normalized inbox domain service with HTML sanitization, validation, deterministic thread keys, API-key hashing, rate limiting, and SSRF-safe callback helpers.
+- [ ] Add public/partner ingestion endpoint and email webhook parser.
+- [ ] Add web-contact endpoint and reusable public contact widget.
+- [ ] Add channel adapter interfaces and explicit WhatsApp, Telegram, and Meta webhook stubs.
+- [ ] Add authenticated admin thread list, status actions, reply router, and retry endpoint.
+- [ ] Add admin Communications page and partner key management panel.
+- [ ] Add public API integration documentation page.
+- [ ] Add environment-variable documentation and targeted tests.
+- [ ] Run typecheck, lint, tests, content-date check, and production build.
+- [ ] Deploy to a Vercel preview and verify public routes; do not apply production database changes without operator action.

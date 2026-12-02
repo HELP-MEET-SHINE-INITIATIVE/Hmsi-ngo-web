@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
+import OmnichannelContactWidget from '../../components/OmnichannelContactWidget';
 
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
@@ -78,6 +79,7 @@ export default function ContactForm() {
           <p className="mt-2">Benin City, Edo State, Nigeria · Serving communities across Africa</p>
           <p className="mt-1"><a href="mailto:support@hmsi.org.ng" className="font-bold text-slate-900">support@hmsi.org.ng</a><br /><a href="mailto:contact@hmsi.org.ng" className="font-bold text-slate-900">contact@hmsi.org.ng</a></p>
         </div>
+        <div className="mt-10 border-t border-slate-200 pt-10"><OmnichannelContactWidget /></div>
       </div>
     </div>
   );

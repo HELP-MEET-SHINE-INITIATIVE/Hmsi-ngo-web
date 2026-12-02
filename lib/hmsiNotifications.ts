@@ -115,7 +115,7 @@ export function presidentAlertTemplate(input: { title: string; summary: string; 
   return { html, text: `Dear Mr. President,\n\n${input.title}\n${input.summary}\n\n${textRows(input.rows)}${input.portalUrl ? `\n\nOpen HMSI administration: ${input.portalUrl}` : ''}` };
 }
 
-export async function sendHmsiNotification(input: { sender: HmsiSender; to: string[]; subject: string; html: string; text: string; idempotencyKey?: string }) {
+export async function sendHmsiNotification(input: { sender: HmsiSender; to: string[]; subject: string; html: string; text: string; headers?: Record<string, string>; idempotencyKey?: string }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { sent: false, reason: 'email_not_configured' as const };
   const result = await sendResendEmailWithRetry(apiKey, {
@@ -124,6 +124,7 @@ export async function sendHmsiNotification(input: { sender: HmsiSender; to: stri
     subject: input.subject,
     html: input.html,
     text: input.text,
+    headers: input.headers,
     idempotencyKey: input.idempotencyKey,
   }, { maxRetries: 3, baseDelayMs: 200, maxDelayMs: 2500 });
   if (!result.ok) throw new Error(result.error || 'HMSI email delivery failed.');
