@@ -91,6 +91,7 @@ export default function CreateFundraiserContent({ mode = 'fundraise' }: { mode?:
       body.append('email', formData.email.trim());
       body.append('phone', formData.phone.trim());
       body.append('location', formData.location.trim());
+      body.append('privacyAcknowledged', 'true');
       body.append('image', selectedImage);
 
       const controller = new AbortController();

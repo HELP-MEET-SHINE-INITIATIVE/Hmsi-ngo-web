@@ -16,6 +16,10 @@ function clean(value: unknown, maxLength: number) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
+export function isFundraiserPrivacyAcknowledged(value: unknown) {
+  return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
+}
+
 export function normalizeFundraiserContact(input: Partial<Record<keyof FundraiserContactInput, unknown>>): FundraiserContactValidation {
   const email = clean(input.email, 320).toLowerCase();
   if (!email || email.length > 320 || CONTROL_CHARS.test(email) || !EMAIL_PATTERN.test(email)) {

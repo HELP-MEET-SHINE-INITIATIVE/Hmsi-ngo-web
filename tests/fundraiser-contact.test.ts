@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { FUNDRAISER_ADMIN_SELECT, FUNDRAISER_PUBLIC_SELECT, normalizeFundraiserContact } from '../lib/fundraiserContacts';
+import { FUNDRAISER_ADMIN_SELECT, FUNDRAISER_PUBLIC_SELECT, isFundraiserPrivacyAcknowledged, normalizeFundraiserContact } from '../lib/fundraiserContacts';
+
+describe('fundraiser consent validation', () => {
+  it('accepts only an explicit affirmative acknowledgement', () => {
+    expect(isFundraiserPrivacyAcknowledged('true')).toBe(true);
+    expect(isFundraiserPrivacyAcknowledged(true)).toBe(true);
+    expect(isFundraiserPrivacyAcknowledged('false')).toBe(false);
+    expect(isFundraiserPrivacyAcknowledged(undefined)).toBe(false);
+    expect(isFundraiserPrivacyAcknowledged('on')).toBe(false);
+  });
+});
 
 describe('fundraiser creator contact validation', () => {
   it('normalizes valid email and phone values', () => {

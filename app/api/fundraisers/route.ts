@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createFundraiser, getFundraisers } from '../../../lib/fundraisers';
 import { optimizeUploadedImage } from '../../../lib/optimizeImage';
 import { getSupabaseAdmin, getSupabaseStorageBucket, hasSupabaseConfig } from '../../../lib/supabaseAdmin';
-import { normalizeFundraiserContact } from '../../../lib/fundraiserContacts';
+import { isFundraiserPrivacyAcknowledged, normalizeFundraiserContact } from '../../../lib/fundraiserContacts';
 import { sendFundraiserSubmissionReceived } from '../../../lib/fundraiserNotifications';
 
 export const runtime = 'nodejs';
@@ -39,6 +39,9 @@ export async function POST(request: Request) {
     const category = String(formData.get('category') || '').trim().toLowerCase();
     const targetAmount = Number(formData.get('targetAmount'));
     const image = formData.get('image');
+    if (!isFundraiserPrivacyAcknowledged(formData.get('privacyAcknowledged'))) {
+      return NextResponse.json({ error: 'Please acknowledge the privacy and safeguarding guidance before submitting.', field: 'privacyAcknowledged', code: 'INVALID_CONSENT' }, { status: 400 });
+    }
     const contact = normalizeFundraiserContact({ email: formData.get('email'), phone: formData.get('phone'), location: formData.get('location') });
 
     if (contact.ok === false) {
