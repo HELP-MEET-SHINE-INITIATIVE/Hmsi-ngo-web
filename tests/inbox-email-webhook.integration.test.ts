@@ -84,6 +84,7 @@ describe('inbound email webhook integration', () => {
     }));
 
     expect(response.status).toBe(201);
+    expect(await json(response)).toMatchObject({ received: true, duplicate: false, thread_id: 'thread-1' });
     expect(state.capturedMessages[0]).toMatchObject({ externalMessageId: 'email:mailgun:event:provider-event-1' });
   });
 
@@ -136,6 +137,18 @@ describe('inbound email webhook integration', () => {
     expect(response.status).toBe(413);
     expect(await json(response)).toMatchObject({ code: 'payload_too_large' });
     expect(state.persist).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid JSON body exactly at the 100 KB boundary', async () => {
+    const base = JSON.stringify({ from: 'sender@example.org', text: '' });
+    const exactBody = JSON.stringify({ from: 'sender@example.org', text: 'x'.repeat(100_000 - base.length) });
+    expect(new TextEncoder().encode(exactBody).byteLength).toBe(100_000);
+    const response = await POST(request(exactBody, {
+      'x-hmsi-email-signature': signature(exactBody),
+    }));
+
+    expect(response.status).toBe(201);
+    expect(state.persist).toHaveBeenCalledTimes(1);
   });
 
   it('supports disabling legacy v1 after providers migrate', async () => {
