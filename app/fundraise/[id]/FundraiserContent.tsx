@@ -223,6 +223,10 @@ export default function FundraiserContent() {
             </div>
 
             <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-2 rounded-full bg-[#e9f0e9] px-4 py-2 text-[10px] font-black uppercase tracking-widest text-[#1e5b49]"><ShieldCheck size={14} /> HMSI reviewed campaign</span>
+                <span className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-[10px] font-black uppercase tracking-widest text-[#66716a]">Official donation route</span>
+              </div>
               <h1 className="text-4xl md:text-5xl font-black tracking-tight leading-tight">{fundraiser.title}</h1>
               <div className="flex flex-wrap items-center gap-6 text-sm font-bold text-[#66716a] uppercase tracking-widest">
                 <span className="flex items-center gap-2"><Calendar size={18} className="text-[#e1ad45]" /> {new Date(fundraiser.createdAt).toLocaleDateString()}</span>
@@ -231,7 +235,19 @@ export default function FundraiserContent() {
               </div>
               <div className="prose prose-lg max-w-none text-[#17221e] leading-relaxed">
                 <p>{fundraiser.description}</p>
-                <p className="mt-6">HMSI has verified this request and will oversee the disbursement of funds to ensure they are used strictly for the stated purpose. We provide regular updates to all donors on the progress of the intervention.</p>
+                <p className="mt-6">HMSI reviews each published campaign and routes donations through its official payment process. Campaign information and progress totals may change as verified donations are reconciled.</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 border-y border-[#d9d6ce] py-8 sm:grid-cols-3">
+                <div><p className="text-[10px] font-black uppercase tracking-widest text-[#66716a]">Campaign category</p><p className="mt-2 font-black text-[#17221e]">{displayCategory(fundraiser.category)}</p></div>
+                <div><p className="text-[10px] font-black uppercase tracking-widest text-[#66716a]">Campaign goal</p><p className="mt-2 font-black text-[#17221e]">₦{Number(fundraiser.targetAmount).toLocaleString()}</p></div>
+                <div><p className="text-[10px] font-black uppercase tracking-widest text-[#66716a]">Published</p><p className="mt-2 font-black text-[#17221e]">{new Date(fundraiser.createdAt).toLocaleDateString()}</p></div>
+              </div>
+
+              <div className="rounded-3xl border border-[#d9d6ce] bg-white p-6">
+                <h2 className="text-xl font-black">How your support helps</h2>
+                <p className="mt-3 text-sm leading-7 text-[#66716a]">Your donation is linked to this campaign through the HMSI payment and acknowledgement process. Share the campaign with people you trust, and review the campaign details before completing a donation.</p>
+                <Link href="/contact" className="mt-5 inline-flex text-xs font-black uppercase tracking-widest text-[#1e5b49] hover:underline">Ask HMSI a question <span aria-hidden="true">→</span></Link>
               </div>
             </div>
 
@@ -260,7 +276,7 @@ export default function FundraiserContent() {
                   <div className="flex justify-between items-end mb-4">
                     <div>
                       <p className="text-3xl font-black text-[#17221e]">₦{fundraiser.raisedAmount.toLocaleString()}</p>
-                      <p className="text-xs font-bold text-[#66716a] uppercase tracking-widest mt-1">Raised of ₦{fundraiser.targetAmount.toLocaleString()}</p>
+                      <p className="text-xs font-bold text-[#66716a] uppercase tracking-widest mt-1">Raised of ₦{Number(fundraiser.targetAmount).toLocaleString()}</p>
                     </div>
                     <p className="text-xl font-black text-[#1e5b49]">{progress}%</p>
                   </div>

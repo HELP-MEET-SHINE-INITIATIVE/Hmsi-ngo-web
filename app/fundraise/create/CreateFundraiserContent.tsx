@@ -148,10 +148,20 @@ export default function CreateFundraiserContent({ mode = 'fundraise' }: { mode?:
         <div className="overflow-hidden rounded-[40px] border border-[#d9d6ce] bg-white shadow-sm">
           <div className="border-b border-[#f6f4ef] bg-[#17221e] p-8 text-white md:p-12">
             <h1 className="mb-2 text-3xl font-black tracking-tight">{isHelpRequest ? 'Request Help' : 'Start a Fundraiser'}</h1>
-            <p className="text-white/60">{isHelpRequest ? 'Share the need so HMSI can review the right support route.' : 'Tell your story and get the support you need.'}</p>
+            <p className="max-w-2xl text-white/60">{isHelpRequest ? 'Create a Help Me campaign request so HMSI can understand the need, review the safest support route, and contact you privately.' : 'Tell your story, set a clear goal, and submit your campaign for HMSI review before it is published.'}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-8 p-8 md:p-12">
+            {isHelpRequest && (
+              <div className="rounded-3xl border border-[#e1ad45]/50 bg-[#fff8e8] p-5 text-sm leading-6 text-[#7a5b16]">
+                <p className="font-black text-[#17221e]">What happens next?</p>
+                <ol className="mt-3 list-decimal space-y-1 pl-5">
+                  <li>HMSI receives your request and checks the information needed for review.</li>
+                  <li>Our team may contact you using the private details in this form.</li>
+                  <li>Only approved, privacy-safe campaign information can appear publicly.</li>
+                </ol>
+              </div>
+            )}
             {error && (
               <div className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700" role="alert">
                 <AlertCircle size={18} className="mt-0.5 shrink-0" />

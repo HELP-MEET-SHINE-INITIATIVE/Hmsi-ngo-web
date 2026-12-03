@@ -14,6 +14,7 @@ import {
   Home,
   Plus,
   Search,
+  ShieldCheck,
   Stethoscope,
   UsersRound,
 } from 'lucide-react';
@@ -95,7 +96,7 @@ export default function FundraiseContent() {
           <div className="mx-auto max-w-7xl text-center">
             <p className="mb-6 text-xs font-black uppercase tracking-[0.2em] text-[#e1ad45]">Help Me / Fundraising</p>
             <h1 className="mb-8 text-5xl font-black tracking-tight md:text-7xl">Every story deserves <br /><span className="text-[#e1ad45]">a better chapter.</span></h1>
-            <p className="mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-white/70 md:text-xl">Join a community of givers supporting individual needs across Nigeria and Africa. Transparent, direct, and life-changing.</p>
+            <p className="mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-white/70 md:text-xl">Start a campaign, share a verified cause, or give through HMSI’s secure donation channel. Every campaign is reviewed before it appears publicly.</p>
             <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link href="/fundraise/create" className="flex items-center gap-2 rounded-full bg-[#e1ad45] px-10 py-4 text-sm font-black uppercase tracking-widest text-[#17221e] transition-all hover:bg-white"><Plus size={18} /> Start a Fundraiser</Link>
               <Link href="#causes" className="rounded-full border border-white/30 px-10 py-4 text-sm font-black uppercase tracking-widest text-white transition-all hover:bg-white/10">Browse Causes</Link>
@@ -105,6 +106,20 @@ export default function FundraiseContent() {
         </section>
 
         <section className="mx-auto max-w-7xl px-6 pt-10"><PromotedSharePanel title="Support a verified HMSI cause" description="Discover transparent, community-led fundraising campaigns supporting individual needs across Nigeria and Africa." type="fundraiser" sharePath="/fundraise" /></section>
+
+        <section aria-label="How HMSI campaigns work" className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-6 pt-8 md:grid-cols-3">
+          {[
+            ['1', 'Tell the story', 'Share the need, target, location, and the information HMSI needs for review.'],
+            ['2', 'HMSI reviews', 'Our team checks the submission, safeguarding details, and donation route before publication.'],
+            ['3', 'Community gives', 'Supporters can share a campaign and donate securely through the official HMSI pathway.'],
+          ].map(([number, title, description]) => (
+            <div key={number} className="rounded-3xl border border-[#d9d6ce] bg-white p-6 shadow-sm">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-[#b56b3b]">Step {number}</p>
+              <h2 className="mt-3 text-xl font-black">{title}</h2>
+              <p className="mt-2 text-sm leading-6 text-[#66716a]">{description}</p>
+            </div>
+          ))}
+        </section>
 
         <section id="causes" className="mx-auto max-w-7xl px-6 py-12">
           <div className="mb-12 flex flex-col items-center justify-between gap-8 lg:flex-row">
@@ -133,7 +148,7 @@ export default function FundraiseContent() {
                 <Link key={fundraiser.id} href={`/fundraise/${fundraiser.id}`} className="group overflow-hidden rounded-[32px] border border-[#d9d6ce] bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl">
                   <div className="relative h-64 overflow-hidden">
                     <Image src={fundraiser.image} alt={fundraiser.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-110" />
-                    <div className="absolute left-4 top-4"><span className="rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[#1e5b49]">{displayCategory(fundraiser.category)}</span></div>
+                    <div className="absolute left-4 top-4 flex flex-wrap gap-2"><span className="rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[#1e5b49]">{displayCategory(fundraiser.category)}</span><span className="inline-flex items-center gap-1 rounded-full bg-[#17221e]/85 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white"><ShieldCheck size={12} /> HMSI reviewed</span></div>
                   </div>
                   <div className="p-8">
                     <h3 className="mb-3 text-xl font-black tracking-tight transition-colors group-hover:text-[#1e5b49]">{fundraiser.title}</h3>
@@ -145,7 +160,7 @@ export default function FundraiseContent() {
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-[#f6f4ef]"><div className="h-full rounded-full bg-[#1e5b49] transition-all duration-1000" style={{ width: `${progress}%` }} /></div>
                     </div>
-                    <div className="mt-8 flex items-center justify-between border-t border-[#f6f4ef] pt-6"><span className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">{fundraiser.donorCount.toLocaleString()} donor{fundraiser.donorCount === 1 ? '' : 's'}</span><span className="flex items-center gap-1 text-xs font-black uppercase tracking-widest text-[#1e5b49]">Donate Now <ArrowRight size={14} /></span></div>
+                    <div className="mt-8 flex items-center justify-between border-t border-[#f6f4ef] pt-6"><span className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">{fundraiser.donorCount.toLocaleString()} donor{fundraiser.donorCount === 1 ? '' : 's'}</span><span className="flex items-center gap-1 text-xs font-black uppercase tracking-widest text-[#1e5b49]">View campaign <ArrowRight size={14} /></span></div>
                   </div>
                 </Link>
               );
