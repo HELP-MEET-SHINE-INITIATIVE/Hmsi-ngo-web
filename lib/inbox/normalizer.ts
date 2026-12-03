@@ -19,8 +19,10 @@ export type NormalizedMessage = {
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_BODY = 100_000;
-const MAX_PAYLOAD = 100_000;
+export const MAX_INBOX_PAYLOAD_BYTES = 100_000;
+export const EMAIL_WEBHOOK_MAX_CLOCK_SKEW_SECONDS = 300;
+const MAX_BODY = MAX_INBOX_PAYLOAD_BYTES;
+const MAX_PAYLOAD = MAX_INBOX_PAYLOAD_BYTES;
 const buckets = new Map<string, { started: number; count: number }>();
 
 export function cleanText(value: unknown, max: number): string {
@@ -31,6 +33,43 @@ export function sanitizeHtmlToText(value: unknown): string {
 }
 export function isValidEmail(value: string) { return value.length <= 320 && EMAIL.test(value); }
 export function requestSize(request: Request): number { return Number(request.headers.get('content-length') || 0); }
+export async function readBodyWithinLimit(request: Request, maxBytes = MAX_INBOX_PAYLOAD_BYTES): Promise<string> {
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(body);
+}
+export function parseWebhookTimestamp(value: string | null, nowMs = Date.now()): number {
+  if (!value || !/^\d+$/.test(value)) throw new Error('INVALID_WEBHOOK_TIMESTAMP');
+  const seconds = Number(value);
+  if (!Number.isSafeInteger(seconds)) throw new Error('INVALID_WEBHOOK_TIMESTAMP');
+  if (Math.abs(nowMs - seconds * 1000) > EMAIL_WEBHOOK_MAX_CLOCK_SKEW_SECONDS * 1000) throw new Error('STALE_WEBHOOK_TIMESTAMP');
+  return seconds;
+}
+export function buildEmailWebhookSigningInput(timestamp: string, eventId: string, rawBody: string): string {
+  return `${timestamp}.${eventId}.${rawBody}`;
+}
 export function allowRate(key: string, limit = 20, windowMs = 60_000): boolean {
   const now = Date.now();
   const current = buckets.get(key);

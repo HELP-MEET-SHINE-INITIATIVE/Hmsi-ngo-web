@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowRate, deterministicThreadKey, normalizeIncoming, signCallback } from '../lib/inbox/normalizer';
+import { allowRate, buildEmailWebhookSigningInput, deterministicThreadKey, normalizeIncoming, parseWebhookTimestamp, readBodyWithinLimit, signCallback } from '../lib/inbox/normalizer';
 
 describe('inbox normalizer', () => {
   it('removes executable markup and normalizes a message', () => {
@@ -21,5 +21,22 @@ describe('inbox normalizer', () => {
   });
   it('creates the documented callback signature', () => {
     expect(signCallback('{"ok":true}', 'secret')).toMatch(/^[a-f0-9]{64}$/);
+  });
+  it('builds the versioned email webhook signing input', () => {
+    expect(buildEmailWebhookSigningInput('1700000000', 'evt-1', '{"ok":true}')).toBe('1700000000.evt-1.{"ok":true}');
+  });
+  it('accepts timestamps inside the five-minute clock-skew window', () => {
+    expect(parseWebhookTimestamp('1700000000', 1700000000 * 1000)).toBe(1700000000);
+  });
+  it('rejects stale, future, and malformed webhook timestamps', () => {
+    expect(() => parseWebhookTimestamp('1699999699', 1700000000 * 1000)).toThrow('STALE_WEBHOOK_TIMESTAMP');
+    expect(() => parseWebhookTimestamp('1700000301', 1700000000 * 1000)).toThrow('STALE_WEBHOOK_TIMESTAMP');
+    expect(() => parseWebhookTimestamp('not-a-timestamp', 1700000000 * 1000)).toThrow('INVALID_WEBHOOK_TIMESTAMP');
+  });
+  it('enforces the 100 KB UTF-8 body limit', async () => {
+    const accepted = new Request('https://example.test', { method: 'POST', body: 'a'.repeat(100_000) });
+    await expect(readBodyWithinLimit(accepted)).resolves.toHaveLength(100_000);
+    const rejected = new Request('https://example.test', { method: 'POST', body: 'a'.repeat(100_001) });
+    await expect(readBodyWithinLimit(rejected)).rejects.toThrow('PAYLOAD_TOO_LARGE');
   });
 });
