@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../../lib/adminSession';
+import { hasSameOrigin } from '../../../../../lib/editorialAdmin';
 import { getSupabaseAdmin, getSupabaseStorageBucket } from '../../../../../lib/supabaseAdmin';
 import { sendFundraiserApproved } from '../../../../../lib/fundraiserNotifications';
+import { isUuid } from '../../../../../lib/volunteerAssignments';
 
 export const runtime = 'nodejs';
 
@@ -14,7 +16,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 async function getExistingFundraiser(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, id: string) {
   const { data, error } = await admin
     .from('fundraisers')
-    .select('id,image_path,image_url')
+    .select('id,image_path,image_url,raised_amount')
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
@@ -25,7 +27,18 @@ async function permanentlyDeleteFundraiser(admin: NonNullable<ReturnType<typeof 
   const existing = await getExistingFundraiser(admin, id);
   if (!existing) return false;
 
+  if (Number(existing.raised_amount || 0) > 0) throw new Error('FUNDS_RECORDED');
+
+  const { data: donationReferences, error: donationError } = await admin
+    .from('donations')
+    .select('id')
+    .eq('fundraiser_id', id)
+    .limit(1);
+  if (donationError) throw donationError;
+  if (donationReferences && donationReferences.length > 0) throw new Error('PAYMENT_HISTORY_RETAINED');
+
   if (existing.image_path) {
+    if (!existing.image_path.startsWith('publisher-images/')) throw new Error('MEDIA_OWNERSHIP_UNVERIFIED');
     const { error: storageError } = await admin.storage
       .from(getSupabaseStorageBucket())
       .remove([existing.image_path]);
@@ -46,12 +59,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if (!getAdminEmailFromCookie(request.headers.get('cookie'))) {
     return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
   }
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site fundraiser updates are not allowed.' }, { status: 403 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
 
   try {
     const { id } = await params;
+    if (!isUuid(id)) return NextResponse.json({ error: 'A valid fundraiser ID is required.' }, { status: 400 });
     const body = await request.json().catch(() => ({}));
     const existingForNotification = body.status === 'active' ? await admin.from('fundraisers').select('id,title,target_amount,status,contact_email').eq('id', id).maybeSingle() : null;
     const status = body.status === undefined ? undefined : String(body.status).toLowerCase();
@@ -138,8 +153,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
     return NextResponse.json({ fundraiser: data });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown database error';
-    console.error('[Admin] Failed to update fundraiser:', message);
+    const code = error instanceof Error ? error.message : 'unknown';
+    console.error('[Admin] Failed to update fundraiser:', code);
+    if (code === 'FUNDS_RECORDED' || code === 'PAYMENT_HISTORY_RETAINED') return NextResponse.json({ error: 'This fundraiser has payment or aggregate history and cannot be permanently deleted.' }, { status: 409 });
+    if (code === 'MEDIA_OWNERSHIP_UNVERIFIED') return NextResponse.json({ error: 'This fundraiser has media whose HMSI storage ownership could not be verified, so deletion was stopped safely.' }, { status: 409 });
     return NextResponse.json({ error: 'We could not update this fundraiser right now. Please try again.' }, { status: 500 });
   }
 }
@@ -148,18 +165,22 @@ export async function DELETE(request: Request, { params }: RouteContext) {
   if (!getAdminEmailFromCookie(request.headers.get('cookie'))) {
     return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
   }
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site fundraiser deletion is not allowed.' }, { status: 403 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
 
   try {
     const { id } = await params;
+    if (!isUuid(id)) return NextResponse.json({ error: 'A valid fundraiser ID is required.' }, { status: 400 });
     const deleted = await permanentlyDeleteFundraiser(admin, id);
     if (!deleted) return NextResponse.json({ error: 'Fundraiser record was not found.' }, { status: 404 });
     return NextResponse.json({ deleted: true, id, message: 'Fundraiser and uploaded image permanently deleted.' });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown database error';
-    console.error('[Admin] Failed to delete fundraiser:', message);
-    return NextResponse.json({ error: `We could not delete this fundraiser: ${message}` }, { status: 500 });
+    const code = error instanceof Error ? error.message : 'unknown';
+    console.error('[Admin] Failed to delete fundraiser:', code);
+    if (code === 'FUNDS_RECORDED' || code === 'PAYMENT_HISTORY_RETAINED') return NextResponse.json({ error: 'This fundraiser has payment or aggregate history and cannot be permanently deleted.' }, { status: 409 });
+    if (code === 'MEDIA_OWNERSHIP_UNVERIFIED') return NextResponse.json({ error: 'This fundraiser has media whose HMSI storage ownership could not be verified, so deletion was stopped safely.' }, { status: 409 });
+    return NextResponse.json({ error: 'We could not permanently delete this fundraiser right now. Please try again.' }, { status: 500 });
   }
 }

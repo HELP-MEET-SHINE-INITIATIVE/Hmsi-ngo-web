@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../../../lib/supabaseAdmin';
 import { ARTICLE_SELECT, allowedAction, cleanText, getEditorialAdmin, hasSameOrigin } from '../../../../../../lib/editorialAdmin';
 import { editorialRevisionRequestedTemplate, sendHmsiNotification } from '../../../../../../lib/hmsiNotifications';
+import { isUuid } from '../../../../../../lib/volunteerAssignments';
 
 export const runtime = 'nodejs';
 
@@ -34,13 +35,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const payload = await request.json().catch(() => ({}));
     const action = allowedAction(payload.action);
     const reason = cleanText(payload.reason, 500);
-    if (!articleId || !action) return error('An article and a valid editorial action are required.');
+    if (!articleId || !isUuid(articleId) || !action) return error('A valid article and editorial action are required.');
     if ((action === 'reject' || action === 'request_revisions') && reason.length < 3) return error('Add clear editorial feedback before continuing.');
 
     const { data: existing, error: lookupError } = await admin.from('news_articles').select(ARTICLE_SELECT).eq('id', articleId).maybeSingle();
     if (lookupError) throw lookupError;
     if (!existing) return error('Article not found.', 404);
-    if (existing.status === 'archived') return error('Archived articles cannot be edited or published.', 409);
+    if (existing.status === 'archived' && action !== 'reject') return error('Archived articles cannot be edited or published.', 409);
 
     const now = new Date().toISOString();
     let update: Record<string, unknown> = { reviewed_by: actor, reviewed_at: now };
@@ -57,9 +58,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       eventAction = 'revision_requested';
       message = 'Revision feedback saved for the contributor. The dispatch is ready for protected re-submission.';
     } else if (action === 'reject') {
-      update = { ...update, status: 'rejected', rejection_reason: reason };
-      eventAction = 'rejected';
-      message = 'Article rejected and returned to the draft queue.';
+      const { data: deleted, error: deleteError } = await admin.from('news_articles').delete().eq('id', articleId).select('id').maybeSingle();
+      if (deleteError) throw deleteError;
+      if (!deleted) return error('Article not found.', 404);
+      return NextResponse.json({ deleted: true, id: articleId, message: 'Article permanently deleted.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     } else if (action === 'archive') {
       update = { ...update, status: 'archived', archived_at: now, archive_reason: reason || 'Archived by administrator.', scheduled_archive_at: null };
       eventAction = 'archived';
@@ -105,21 +107,13 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   try {
     const { id } = await context.params;
     const articleId = cleanText(id, 80);
-    if (!articleId) return error('An article ID is required.');
-    const now = new Date().toISOString();
-    const { data: article, error: updateError } = await admin
-      .from('news_articles')
-      .update({ status: 'archived', archived_at: now, archive_reason: 'Archived by administrator.', reviewed_by: actor, reviewed_at: now, scheduled_archive_at: null })
-      .eq('id', articleId)
-      .neq('status', 'archived')
-      .select(ARTICLE_SELECT)
-      .maybeSingle();
-    if (updateError) throw updateError;
-    if (!article) return error('Article not found or already archived.', 404);
-    await recordEvent(admin, articleId, 'archived', actor, 'Archived by administrator.');
-    return NextResponse.json({ article, message: 'Article archived. No hard deletion was performed.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+    if (!isUuid(articleId)) return error('A valid article ID is required.');
+    const { data: article, error: deleteError } = await admin.from('news_articles').delete().eq('id', articleId).select('id').maybeSingle();
+    if (deleteError) throw deleteError;
+    if (!article) return error('Article not found.', 404);
+    return NextResponse.json({ deleted: true, id: articleId, message: 'Article permanently deleted.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (cause) {
-    console.error('[Editorial] Failed to archive article:', cause instanceof Error ? cause.message : 'unknown');
-    return error('Unable to archive the article.', 500);
+    console.error('[Editorial] Failed to permanently delete article:', cause instanceof Error ? cause.message : 'unknown');
+    return error('Unable to permanently delete the article.', 500);
   }
 }

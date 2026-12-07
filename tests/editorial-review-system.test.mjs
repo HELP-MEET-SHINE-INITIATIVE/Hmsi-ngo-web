@@ -13,10 +13,10 @@ test('editorial schema preserves records and supports the required audit states'
   for (const token of ['body_format', 'media_drive_url', 'revision_feedback', 'revision_requested_at', "'pending_editorial_review'", "'revision_requested'", "'resubmitted'"]) assert.ok(publisherSchema.includes(token), `Expected publisher schema to include ${token}`);
 });
 
-test('editorial status route is admin-only, same-origin guarded, and archives instead of hard-deleting', async () => {
+test('editorial status route is admin-only, same-origin guarded, and hard-deletes rejected or deleted records', async () => {
   const route = await read('app/api/admin/articles/[id]/status/route.ts');
   const helper = await read('lib/editorialAdmin.ts');
-  for (const token of ['getEditorialAdmin', 'hasSameOrigin', "status: 'archived'", "No hard deletion was performed."]) assert.ok(route.includes(token), `Expected editorial route to include ${token}`);
+  for (const token of ['getEditorialAdmin', 'hasSameOrigin', "status: 'archived'", "status: 'published'", '.delete()', 'permanently deleted']) assert.ok(route.includes(token), `Expected editorial route to include ${token}`);
   for (const token of ["'approve_publish'", "'save_draft'", "'reject'", "'request_revisions'", "'archive'"]) assert.ok(helper.includes(token), `Expected editorial action helper to include ${token}`);
   for (const token of ["status: 'revision_requested'", 'editorialRevisionRequestedTemplate', 'revision_feedback']) assert.ok(route.includes(token), `Expected revision-request safeguard: ${token}`);
 });

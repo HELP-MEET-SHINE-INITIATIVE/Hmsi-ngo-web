@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { getNewsletterViewer, getNewsletterViewerPayload } from '../../../lib/newsletterAccess';
+import { getAdminEmailFromCookie } from '../../../lib/adminSession';
+import { hasSameOrigin } from '../../../lib/editorialAdmin';
+import { isUuid } from '../../../lib/volunteerAssignments';
+import { getSupabaseStorageBucket } from '../../../lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 
@@ -57,6 +61,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request)) return errorResponse('Cross-site newsletter actions are not allowed.', 403);
   const admin = getSupabaseAdmin();
   if (!admin) return errorResponse('Supabase is not configured on the server.', 503);
 
@@ -102,14 +107,18 @@ export async function POST(request: Request) {
   }
 
   const newsletterId = cleanText(body.newsletter_id, 80);
-  if (!newsletterId) return errorResponse('A newsletter id is required.');
+  if (!isUuid(newsletterId)) return errorResponse('A valid newsletter id is required.');
   const current = await admin.from('newsletter_drafts').select('*').eq('id', newsletterId).maybeSingle();
   if (current.error || !current.data) return errorResponse('Newsletter draft not found.', 404);
   const draft = current.data;
 
   if (action === 'delete') {
-    if (viewer.role !== 'admin') return errorResponse('Only an administrator can delete newsletter drafts.');
+    if (viewer.role !== 'admin' || !getAdminEmailFromCookie(request.headers.get('cookie'))) return errorResponse('Only the signed-in administrator can delete newsletter drafts.', 403);
     if (draft.status === 'sent') return errorResponse('Sent newsletters cannot be deleted because their delivery record must be preserved.');
+    if (draft.image_path && draft.image_path.startsWith('publisher-images/')) {
+      const { error: storageError } = await admin.storage.from(getSupabaseStorageBucket()).remove([draft.image_path]);
+      if (storageError) return errorResponse('The newsletter could not be deleted because its owned image could not be removed safely.', 503);
+    }
     const deleted = await admin.from('newsletter_drafts').delete().eq('id', newsletterId).select('id').maybeSingle();
     if (deleted.error) return errorResponse('The newsletter draft could not be deleted.', 503);
     if (!deleted.data) return errorResponse('Newsletter draft not found.', 404);
@@ -135,14 +144,17 @@ export async function POST(request: Request) {
   }
 
   if (action === 'reject') {
-    if (viewer.role !== 'admin' && viewer.role !== 'worker') return errorResponse('Only an administrator or worker can reject a newsletter.');
-    if (viewer.role === 'worker' && draft.status !== 'pending_worker_approval') return errorResponse('Workers may only reject drafts awaiting worker approval.');
-    if (viewer.role === 'admin' && !['draft', 'pending_worker_approval', 'pending_admin_approval', 'approved'].includes(draft.status)) return errorResponse('This newsletter cannot be rejected in its current state.');
+    if (viewer.role !== 'admin' || !getAdminEmailFromCookie(request.headers.get('cookie'))) return errorResponse('Only the signed-in administrator can permanently delete a newsletter.', 403);
+    if (draft.status === 'sent') return errorResponse('Sent newsletters cannot be deleted because their delivery record must be preserved.', 409);
     const reason = cleanText(body.reason, 1000) || 'Please revise this draft before resubmitting.';
-    const updated = await admin.from('newsletter_drafts').update({ status: 'rejected', rejection_reason: reason, updated_at: new Date().toISOString() }).eq('id', newsletterId).select('*').single();
-    if (updated.error) return errorResponse('The newsletter could not be rejected.', 503);
-    await recordEvent(admin, newsletterId, viewer, 'rejected', reason);
-    return NextResponse.json({ ok: true, draft: updated.data });
+    if (draft.image_path && draft.image_path.startsWith('publisher-images/')) {
+      const { error: storageError } = await admin.storage.from(getSupabaseStorageBucket()).remove([draft.image_path]);
+      if (storageError) return errorResponse('The newsletter could not be deleted because its owned image could not be removed safely.', 503);
+    }
+    const deleted = await admin.from('newsletter_drafts').delete().eq('id', newsletterId).select('id').maybeSingle();
+    if (deleted.error) return errorResponse('The newsletter could not be permanently deleted.', 503);
+    if (!deleted.data) return errorResponse('Newsletter draft not found.', 404);
+    return NextResponse.json({ ok: true, deletedId: newsletterId, message: `Newsletter permanently deleted${reason ? `: ${reason}` : '.'}` });
   }
 
   if (action === 'send') {
@@ -189,4 +201,27 @@ export async function POST(request: Request) {
   }
 
   return errorResponse('Unsupported newsletter action.');
+}
+
+export async function DELETE(request: Request) {
+  if (!hasSameOrigin(request)) return errorResponse('Cross-site newsletter deletion is not allowed.', 403);
+  const adminEmail = getAdminEmailFromCookie(request.headers.get('cookie'));
+  if (!adminEmail) return errorResponse('Admin authentication required.', 401);
+  const admin = getSupabaseAdmin();
+  if (!admin) return errorResponse('Supabase is not configured on the server.', 503);
+  const body = await request.json().catch(() => ({}));
+  const newsletterId = cleanText(body.newsletter_id || body.id, 80);
+  if (!isUuid(newsletterId)) return errorResponse('A valid newsletter id is required.');
+  const current = await admin.from('newsletter_drafts').select('id,status,image_path').eq('id', newsletterId).maybeSingle();
+  if (current.error) return errorResponse('The newsletter could not be loaded.', 503);
+  if (!current.data) return errorResponse('Newsletter draft not found.', 404);
+  if (current.data.status === 'sent') return errorResponse('Sent newsletters cannot be deleted because their delivery record must be preserved.', 409);
+  if (current.data.image_path && current.data.image_path.startsWith('publisher-images/')) {
+    const { error: storageError } = await admin.storage.from(getSupabaseStorageBucket()).remove([current.data.image_path]);
+    if (storageError) return errorResponse('The newsletter could not be deleted because its owned image could not be removed safely.', 503);
+  }
+  const deleted = await admin.from('newsletter_drafts').delete().eq('id', newsletterId).select('id').maybeSingle();
+  if (deleted.error) return errorResponse('The newsletter could not be permanently deleted.', 503);
+  if (!deleted.data) return errorResponse('Newsletter draft not found.', 404);
+  return NextResponse.json({ deleted: true, id: newsletterId, message: 'Newsletter permanently deleted.' });
 }

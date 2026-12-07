@@ -5,6 +5,15 @@
 - [x] Add directory authorization regression coverage and run the full test/build verification.
 - [ ] Perform passive production smoke checks for `/news`, volunteer directory, and member directory routes after deployment.
 
+## HMSI Admin Permanent Deletion Rollout
+
+- [x] Add confirmation-gated, admin-authorized permanent deletion for verified low-risk newsroom, featured-story, unsent-newsletter, moderation, sponsorship, inbox, and fundraiser records, with allowlisted HMSI-owned media cleanup where ownership is verified.
+- [x] Convert admin Reject actions in the implemented low-risk domains to permanent deletion and immediately filter successful removals from dashboard state; sent newsletters and paid/active sponsorships remain protected.
+- [x] Add static regression coverage plus route guards for authorization, same-origin, malformed IDs, not-found, storage cleanup, dependency conflicts, and safe errors across the implemented deletion routes.
+- [ ] Map and implement opportunity deletion/reject behavior and any remaining legacy contact-message controls after their dependency and retention review.
+- [ ] Complete a separate approved retention/payment/credential strategy before enabling irreversible deletion for donations, volunteer/worker/member applications, assignments, school/credential records, or sent newsletter history.
+- [x] Run targeted tests, lint, full tracked tests, semgrep, TypeScript, and build validation; preview-only verification remains pending and no production data or deployment was changed.
+
 Deployment note: the pushed commit is present on GitHub, but the canonical Vercel domain still serves the prior deployment and the Vercel connector is not authenticated in this session. The new admin routes therefore remain pending live verification.
 
 - [x] Replace the HMSI Assistant Manus transport with a server-side Gemini API transport using `GEMINI_API_KEY`.

@@ -21,6 +21,7 @@ export const organizationSchema = {
   identifier: [
     { '@type': 'PropertyValue', name: 'CAC/IT/NO', value: '125103' },
     { '@type': 'PropertyValue', name: 'SCUML RN', value: 'SC 121406403' },
+    { '@type': 'PropertyValue', name: 'SAM.gov UEI', value: 'T9BAZ4LKK2E3', description: 'UEI assigned; full SAM.gov entity registration not yet completed.' },
   ],
   taxID: '2621241776765',
   hasCredential: {

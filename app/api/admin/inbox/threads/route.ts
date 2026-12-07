@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../../lib/adminSession';
 import { hasSameOrigin } from '../../../../../lib/editorialAdmin';
 import { getSupabaseAdmin } from '../../../../../lib/supabaseAdmin';
+import { isUuid } from '../../../../../lib/volunteerAssignments';
 export const runtime = 'nodejs';
 const allowedStatuses = ['unread','open','replied','spam','archived'];
 function fail(error: string, status = 400) { return NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } }); }
@@ -27,4 +28,15 @@ export async function PATCH(request: Request) {
   const result = await admin.from('inbox_threads').update({ status }).eq('id', id).select('id,status').maybeSingle();
   if (result.error || !result.data) return fail('The inbox thread could not be updated.', result.error ? 503 : 404);
   return NextResponse.json({ thread: result.data, actor });
+}
+
+export async function DELETE(request: Request) {
+  const actor = guard(request); if (!actor) return fail('Admin authentication required.', 401); if (!hasSameOrigin(request)) return fail('Cross-site inbox changes are not allowed.', 403);
+  const admin = getSupabaseAdmin(); if (!admin) return fail('The inbox database is not configured.', 503);
+  const body = await request.json().catch(() => ({})); const id = typeof body.id === 'string' ? body.id.trim() : '';
+  if (!isUuid(id)) return fail('A valid inbox thread is required.');
+  const result = await admin.from('inbox_threads').delete().eq('id', id).select('id').maybeSingle();
+  if (result.error) { console.error('[Inbox] Failed to permanently delete thread:', result.error.message); return fail('The inbox thread could not be permanently deleted.', 503); }
+  if (!result.data) return fail('Inbox thread not found.', 404);
+  return NextResponse.json({ deleted: true, id, actor, message: 'Inbox thread permanently deleted.' });
 }

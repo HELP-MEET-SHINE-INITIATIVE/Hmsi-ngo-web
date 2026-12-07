@@ -83,8 +83,8 @@ export default function FeaturedStoryStudio({ viewer }: { viewer: StoryViewer })
       const response = await fetch('/api/stories', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: story.id }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to delete story.');
+      setStories((current) => current.filter((item) => item.id !== story.id));
       if (editingStory?.id === story.id) setEditingStory(null);
-      await loadStories();
       setNotice(result.message || 'Story permanently deleted.');
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete story.');
@@ -107,7 +107,8 @@ export default function FeaturedStoryStudio({ viewer }: { viewer: StoryViewer })
       if (!response.ok) throw new Error(result.error || 'Unable to update story.');
       setReviewingId(null);
       setReviewReason('');
-      await loadStories();
+      if (result.deleted || action === 'reject') setStories((current) => current.filter((story) => story.id !== id));
+      else await loadStories();
       setNotice(result.message || 'Story updated.');
     } catch (reviewError) {
       setError(reviewError instanceof Error ? reviewError.message : 'Unable to update story.');

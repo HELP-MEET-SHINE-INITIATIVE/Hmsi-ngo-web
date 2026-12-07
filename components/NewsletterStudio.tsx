@@ -66,7 +66,7 @@ export default function NewsletterStudio({ viewer, compact = false }: { viewer: 
     setError('');
     setNotice('');
     try {
-      const response = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, newsletter_id: newsletterId, reason, email: viewer.email, role: viewer.role }) });
+      const response = await fetch('/api/newsletter', { method: action === 'delete' ? 'DELETE' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action === 'delete' ? { newsletter_id: newsletterId } : { action, newsletter_id: newsletterId, reason, email: viewer.email, role: viewer.role }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Newsletter action failed.');
       setNotice(action === 'send' ? `Newsletter sent to ${result.sentCount} active subscriber${result.sentCount === 1 ? '' : 's'}.` : action === 'delete' ? 'Newsletter draft deleted successfully.' : 'Newsletter updated successfully.');
@@ -75,7 +75,8 @@ export default function NewsletterStudio({ viewer, compact = false }: { viewer: 
         setRevisionDraftId(null);
         setRevisionReason('');
       }
-      await loadDrafts();
+      if ((action === 'delete' || action === 'reject') && newsletterId) setDrafts((current) => current.filter((draft) => draft.id !== newsletterId));
+      else await loadDrafts();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : 'Newsletter action failed.');
     } finally {

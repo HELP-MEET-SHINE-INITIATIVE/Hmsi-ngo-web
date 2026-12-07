@@ -2,12 +2,13 @@
 
 **Organisation:** The Incorporated Trustees of HELP-MEET SHINE INITIATIVE (CAC/IT/NO 125103)  
 **Primary Domain:** `https://www.hmsi.org.ng`  
+**Official Organization Email:** `hmsinitiative@gmail.com`
 **Official Email Sender:** `contact@hmsi.org.ng` / `support@hmsi.org.ng` (Resend Verified)  
 **Official LinkedIn:** `https://www.linkedin.com/company/help-meet-shine-initiative/`  
 **Official Instagram:** `https://www.instagram.com/hmsinitiative/`  
 **Google Ads account:** Customer `811-374-9631`
 **Google Ads tracking ID:** `AW-732806243`
-**Date Updated:** 21 August 2026  
+**Date Updated:** 7 December 2026
 
 ---
 
@@ -35,6 +36,13 @@
 
 | Document | Purpose & Scope |
 |---|---|
+| [`hmsi-master-organization-compliance-profile.md`](./hmsi-master-organization-compliance-profile.md) | Copy-ready master organization record containing the current legal identity, CAC number, registered address, official email, website, and qualified SAM.gov UEI status. |
+| [`hmsi-sam-uei-compliance-grant-tracking.md`](./hmsi-sam-uei-compliance-grant-tracking.md) | Grant and due-diligence tracking note for UEI T9BAZ4LKK2E3, with SAM.gov registration qualification and follow-up checklist. |
+| [`templates/hmsi-organization-profile-template.md`](./templates/hmsi-organization-profile-template.md) | Reusable copy-ready profile template for grant applications, partnership proposals, directories, and vetting forms. |
+| [`templates/hmsi-institutional-profile-summary.md`](./templates/hmsi-institutional-profile-summary.md) | Standard, short, and very short institutional summaries for GlobalGiving, GreatNonprofits, grant portals, and partner profiles. |
+| [`templates/hmsi-grant-application-cover-letter.md`](./templates/hmsi-grant-application-cover-letter.md) | Introductory grant cover letter template with fill-in fields, current institutional facts, and SAM.gov UEI qualification. |
+| [`templates/hmsi-project-proposal-logframe-template.md`](./templates/hmsi-project-proposal-logframe-template.md) | Community intervention proposal framework and logical framework matrix covering results, indicators, risks, safeguarding, budget, and reporting. |
+| [`templates/hmsi-community-intervention-detailed-budget-template.md`](./templates/hmsi-community-intervention-detailed-budget-template.md) | Detailed budget breakdown with cost categories, cash flow, procurement, approvals, evidence, budget-versus-actual review, and financial-risk controls. |
 | [`hmsi-tin-tax-status-reconciliation.md`](./hmsi-tin-tax-status-reconciliation.md) | Formal decision record confirming FIRS TIN 2621241776765 (MTO Abuja), correcting mislabeled evidence assets, and defining public tax disclosure standards. |
 | [`hmsi-production-security-audit-2026-08.md`](./hmsi-production-security-audit-2026-08.md) | Full security posture audit covering environment variable boundaries, HTTP-only admin cookies, and Supabase service-role key protections. |
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ImagePlus, Newspaper, Save, Send, XCircle } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Newspaper, Save, Send, Trash2, XCircle } from 'lucide-react';
 import OptionalImageUpload from './OptionalImageUpload';
 
 type NewsViewer = { email: string; name: string; role: 'admin' | 'worker' | 'volunteer' | 'member' };
@@ -27,7 +27,7 @@ type NewsArticle = {
   verified_source_count?: number;
 };
 
-type ReviewAction = 'approve' | 'reject' | 'publish' | 'save_image';
+type ReviewAction = 'approve' | 'reject' | 'publish' | 'save_image' | 'delete';
 
 const emptyForm = { headline: '', summary: '', body: '', category: 'HMSI news', image_url: '' };
 
@@ -138,6 +138,7 @@ export default function NewsroomStudio({ viewer }: { viewer: NewsViewer }) {
   };
 
   const reviewArticle = async (article: NewsArticle, action: ReviewAction) => {
+    if (action === 'delete' && !window.confirm(`Permanently delete “${article.headline}”? This cannot be undone.`)) return;
     if (action === 'reject' && reason.trim().length < 3) {
       setError('Add a short revision reason before rejecting this news.');
       return;
@@ -152,14 +153,20 @@ export default function NewsroomStudio({ viewer }: { viewer: NewsViewer }) {
     setIsBusy(true);
     try {
       const response = await fetch('/api/news', {
-        method: 'PATCH',
+        method: action === 'delete' ? 'DELETE' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: article.id, action, reason: reason.trim(), image_url: imageUrl || undefined }),
+        body: JSON.stringify(action === 'delete' ? { id: article.id } : { id: article.id, action, reason: reason.trim(), image_url: imageUrl || undefined }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to update news.');
       setReviewingId(null);
       setReason('');
+      if (result.deleted || action === 'reject' || action === 'delete') {
+        setArticles((current) => current.filter((item) => item.id !== article.id));
+        setArticleImages((current) => { const next = { ...current }; delete next[article.id]; return next; });
+        setNotice(result.message || 'News article permanently deleted.');
+        return;
+      }
       if (result.article?.image_url) setArticleImages((current) => ({ ...current, [article.id]: result.article.image_url }));
       await loadArticles();
       setNotice(result.message || 'News updated.');
@@ -223,7 +230,7 @@ export default function NewsroomStudio({ viewer }: { viewer: NewsViewer }) {
               {article.source_url && <div className="mt-4 rounded-2xl bg-[#f6f4ef] p-4 text-xs leading-5 text-[#66716a]"><p className="font-black uppercase tracking-widest text-[#1e5b49]">Source review · {article.verification_status === 'source_checked' ? 'Source checked — human review still required' : 'Candidate — human confirmation required'}</p><p className="mt-1">{article.source_name || 'Named source unavailable'}{article.verified_source_count ? ` · ${article.verified_source_count} source${article.verified_source_count === 1 ? '' : 's'} counted` : ''}</p><a href={article.source_url} target="_blank" rel="noreferrer" className="mt-1 block break-all underline">{article.source_url}</a>{article.verification_notes && <p className="mt-2">{article.verification_notes}</p>}</div>}
               {article.rejection_reason && <p className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-700">Revision note: {article.rejection_reason}</p>}
             </div>
-            {viewer.role === 'admin' && article.status !== 'published' && <div className="flex shrink-0 flex-wrap items-start gap-2"><button disabled={isBusy} onClick={() => reviewArticle(article, article.status === 'approved' ? 'publish' : 'approve')} className="inline-flex items-center gap-1 rounded-full bg-[#1e5b49] px-4 py-2 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50"><CheckCircle2 size={14} />{article.status === 'approved' ? 'Publish with main image' : 'Approve'}</button><button disabled={isBusy} onClick={() => { setReviewingId(article.id); setReason(''); }} className="inline-flex items-center gap-1 rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600 disabled:opacity-50"><XCircle size={14} />Reject</button></div>}
+            {viewer.role === 'admin' && <div className="flex shrink-0 flex-wrap items-start gap-2">{article.status !== 'published' && <button disabled={isBusy} onClick={() => reviewArticle(article, article.status === 'approved' ? 'publish' : 'approve')} className="inline-flex items-center gap-1 rounded-full bg-[#1e5b49] px-4 py-2 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50"><CheckCircle2 size={14} />{article.status === 'approved' ? 'Publish with main image' : 'Approve'}</button>}<button disabled={isBusy} onClick={() => { setReviewingId(article.id); setReason(''); }} className="inline-flex items-center gap-1 rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600 disabled:opacity-50"><XCircle size={14} />Reject</button><button disabled={isBusy} onClick={() => reviewArticle(article, 'delete')} className="inline-flex items-center gap-1 rounded-full border border-red-300 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-700 disabled:opacity-50"><Trash2 size={14} />Delete</button></div>}
           </div>
 
           {viewer.role === 'admin' && <div className="mt-5 border-t border-[#eeeae2] pt-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]"><ImagePlus size={15} /> Primary news image</div><OptionalImageUpload viewer={{ email: viewer.email, role: viewer.role }} value={primaryImage} onChange={(imageUrl) => setArticleImages((current) => ({ ...current, [article.id]: imageUrl }))} label="Public headline and article image" helpText="This image is used on the public news headline card, homepage news background, and the full article. Add it before publishing; published articles can be corrected here." />{imageChanged && <button type="button" disabled={isBusy} onClick={() => reviewArticle(article, 'save_image')} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#17221e] px-4 py-2 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50"><Save size={14} /> Save main image</button>}</div>}

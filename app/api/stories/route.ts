@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, hasSupabaseConfig } from '../../../lib/supabaseAdmin';
 import { getNewsletterViewer, getNewsletterViewerPayload } from '../../../lib/newsletterAccess';
+import { hasSameOrigin } from '../../../lib/editorialAdmin';
+import { isUuid } from '../../../lib/volunteerAssignments';
+import { getSupabaseStorageBucket } from '../../../lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 
@@ -77,6 +80,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site story submissions are not allowed.' }, { status: 403 });
   if (!hasSupabaseConfig()) return NextResponse.json({ error: 'Story publishing is not configured yet.' }, { status: 503 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Story publishing is not configured yet.' }, { status: 503 });
@@ -125,6 +129,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site story review actions are not allowed.' }, { status: 403 });
   if (!hasSupabaseConfig()) return NextResponse.json({ error: 'Story publishing is not configured yet.' }, { status: 503 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Story publishing is not configured yet.' }, { status: 503 });
@@ -136,7 +141,7 @@ export async function PATCH(request: Request) {
   const id = cleanText(payload.id, 80);
   const action = payload.action === 'approve' || payload.action === 'reject' || payload.action === 'publish' || payload.action === 'update' ? payload.action : '';
   const reason = cleanText(payload.reason, 500);
-  if (!id || !action) return NextResponse.json({ error: 'A story and review action are required.' }, { status: 400 });
+  if (!id || !isUuid(id) || !action) return NextResponse.json({ error: 'A valid story and review action are required.' }, { status: 400 });
   if (action === 'reject' && reason.length < 3) return NextResponse.json({ error: 'Add a short reason when requesting changes or rejecting a story.' }, { status: 400 });
 
   const { data: existing, error: lookupError } = await admin.from('featured_story_drafts').select('id,status').eq('id', id).maybeSingle();
@@ -163,6 +168,26 @@ export async function PATCH(request: Request) {
     }
     await recordEvent(admin, id, 'updated', viewer);
     return NextResponse.json({ story, message: 'Story changes saved.' });
+  }
+
+  if (action === 'reject') {
+    const { data: gallery, error: galleryError } = await admin.from('outreach_gallery_images').select('storage_path').eq('story_id', id).eq('is_deleted', false);
+    if (galleryError) return NextResponse.json({ error: 'The story media could not be prepared for deletion.' }, { status: 503 });
+    const ownedPaths = (gallery || []).map((item) => item.storage_path).filter((path): path is string => typeof path === 'string' && path.startsWith(`outreach-gallery/${id}/`));
+    if (ownedPaths.length) {
+      const { error: storageError } = await admin.storage.from(getSupabaseStorageBucket()).remove(ownedPaths);
+      if (storageError) {
+        console.error('[Stories] Failed to delete owned gallery media:', storageError.message);
+        return NextResponse.json({ error: 'The story could not be deleted because its owned media could not be removed safely.' }, { status: 503 });
+      }
+    }
+    const { data: deleted, error: deleteError } = await admin.from('featured_story_drafts').delete().eq('id', id).select('id').maybeSingle();
+    if (deleteError) {
+      console.error('[Stories] Failed to permanently delete rejected story:', deleteError.message);
+      return NextResponse.json({ error: 'Unable to permanently delete this story.' }, { status: 500 });
+    }
+    if (!deleted) return NextResponse.json({ error: 'Story not found.' }, { status: 404 });
+    return NextResponse.json({ deleted: true, id, message: 'Story and owned gallery media permanently deleted.' });
   }
 
   if (existing.status === 'published' && action !== 'update') return NextResponse.json({ error: 'Published stories can be edited with Edit or removed with Delete.' }, { status: 409 });
@@ -194,6 +219,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site story deletion is not allowed.' }, { status: 403 });
   if (!hasSupabaseConfig()) return NextResponse.json({ error: 'Story publishing is not configured yet.' }, { status: 503 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Story publishing is not configured yet.' }, { status: 503 });
@@ -201,12 +227,19 @@ export async function DELETE(request: Request) {
   if (!viewer || viewer.role !== 'admin') return NextResponse.json({ error: 'Only the administrator can delete stories.' }, { status: 403 });
   const payload = await request.json().catch(() => ({}));
   const id = cleanText(payload.id, 80);
-  if (!id) return NextResponse.json({ error: 'A story ID is required.' }, { status: 400 });
+  if (!isUuid(id)) return NextResponse.json({ error: 'A valid story ID is required.' }, { status: 400 });
+  const { data: gallery, error: galleryError } = await admin.from('outreach_gallery_images').select('storage_path').eq('story_id', id).eq('is_deleted', false);
+  if (galleryError) return NextResponse.json({ error: 'The story media could not be prepared for deletion.' }, { status: 503 });
+  const ownedPaths = (gallery || []).map((item) => item.storage_path).filter((path): path is string => typeof path === 'string' && path.startsWith(`outreach-gallery/${id}/`));
+  if (ownedPaths.length) {
+    const { error: storageError } = await admin.storage.from(getSupabaseStorageBucket()).remove(ownedPaths);
+    if (storageError) return NextResponse.json({ error: 'The story could not be deleted because its owned media could not be removed safely.' }, { status: 503 });
+  }
   const { data, error } = await admin.from('featured_story_drafts').delete().eq('id', id).select('id').maybeSingle();
   if (error) {
     console.error('[Stories] Failed to delete story:', error.message);
     return NextResponse.json({ error: 'Unable to delete this story.' }, { status: 500 });
   }
   if (!data) return NextResponse.json({ error: 'Story not found.' }, { status: 404 });
-  return NextResponse.json({ deleted: true, id, message: 'Story permanently deleted.' });
+  return NextResponse.json({ deleted: true, id, message: 'Story and owned gallery media permanently deleted.' });
 }
