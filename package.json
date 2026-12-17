@@ -26,15 +26,15 @@
     "svix": "^2.11.2"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.0.0",
-    "@types/node": "^20",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "16.4.6",
-    "postcss": "8.5.33",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "16.5.1",
+    "postcss": "8.5.35",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5",
-    "vitest": "^4.1.12"
+    "typescript": "^7",
+    "vitest": "^5.1.2"
   }
 }
