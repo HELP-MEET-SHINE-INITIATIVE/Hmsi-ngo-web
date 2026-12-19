@@ -228,8 +228,15 @@ Open the Supabase project’s SQL Editor and run the migrations in the following
 | 8 | [`supabase/fundraiser_campaigns_patch.sql`](supabase/fundraiser_campaigns_patch.sql) | Organisation-wide and programme campaign metadata |
 | 9 | [`supabase/role_opportunities_community_patch.sql`](supabase/role_opportunities_community_patch.sql) | Opportunities, roles, applications, and related community data |
 | 10 | [`supabase/moderation_access_patch.sql`](supabase/moderation_access_patch.sql) | Volunteer account status and comment-flag moderation records |
+| 11 | [`supabase/private_help_requests_patch.sql`](supabase/private_help_requests_patch.sql) | Private help-request intake, restricted triage records, and two-step campaign bridge; apply before enabling `/get-help` or campaign drafting |
+
+### Private request to public campaign review
+
+A request never creates a public fundraiser automatically. An authorized administrator must first approve a separately consented public-safe photo, then author a new campaign description using only public-safe information. The system creates that campaign as `pending`; the candidate image and draft image remain in the non-public `hmsi-private-help-evidence` bucket. The currently configured administrator completes a separate explicit publication approval from the private help-request review queue. Only then is the draft image copied into the public fundraiser image bucket and the fundraiser activated. The standard fundraiser status editor refuses to activate linked help-request campaigns. Multi-administrator identity and independent-review enforcement can be added in a future phase. Apply the SQL patch in the correct HMSI Supabase project, with the existing fundraiser table and configured service-role storage access, before using these controls.
 
 The patches are intended to be idempotent where possible. If the admin dashboard reports that records are unavailable, copy the named migration file into the Supabase SQL Editor, run it, and refresh the dashboard. After a schema change, redeploy the latest application commit so the UI and database are in sync.
+
+The private help-request form at `/get-help` is separate from public fundraiser creation. It stores contact details, an initial support summary, and a required verification photo in the private `hmsi-private-help-evidence` bucket; only server-side administrator routes issue short-lived review links. A separate public-safe photo is optional, requires distinct consent, and remains private unless approved for later campaign use. Approval in the triage queue does not publish it. Apply the migration before enabling the form. The initial triage owner is Godspower Folorunsho Adebusoye as requested by HMSI. Before production intake begins, HMSI must confirm that assignment, approve safeguarding/escalation and referral procedures, set an approved retention schedule, and ensure a safe non-photo alternative is available when a photo cannot be provided. The triage queue records the current status and last reviewer; it is not a full case-management system.
 
 ### Row-level security and service role
 

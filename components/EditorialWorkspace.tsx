@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Archive, ArrowLeft, CheckCircle2, ClipboardCheck, Edit3, FileText, Image as ImageIcon, Loader2, Menu, Send, Undo2, X, XCircle } from 'lucide-react';
 
@@ -17,8 +17,8 @@ function publisherLabel(value: string | null) { return value ? value.replaceAll(
 
 export default function EditorialWorkspace({ view, reviewerEmail }: { view: View; reviewerEmail: string }) {
   const [filter, setFilter] = useState<Filter>(view === 'editorial' ? 'pending' : 'published'); const [articles, setArticles] = useState<Article[]>([]); const [selected, setSelected] = useState<Article | null>(null); const [editing, setEditing] = useState<Article | null>(null); const [busyId, setBusyId] = useState<string | null>(null); const [notice, setNotice] = useState(''); const [error, setError] = useState('');
-  const load = async (requestedFilter = filter) => { setError(''); const response = await fetch(`/api/admin/articles?filter=${requestedFilter}`, { cache: 'no-store' }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Unable to load editorial articles.'); setArticles(result.articles || []); };
-  useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : 'Unable to load editorial articles.')); }, [filter]);
+  const load = useCallback(async (requestedFilter = filter) => { setError(''); const response = await fetch(`/api/admin/articles?filter=${requestedFilter}`, { cache: 'no-store' }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Unable to load editorial articles.'); setArticles(result.articles || []); }, [filter]);
+  useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : 'Unable to load editorial articles.')); }, [load]);
   const summary = useMemo(() => ({ visible: articles.length, awaiting: articles.filter((article) => article.status === 'pending_admin_approval' || article.status === 'pending_editorial_review').length, revisions: articles.filter((article) => article.status === 'revision_requested').length }), [articles]);
   const changeFilter = (next: Filter) => { setFilter(next); setSelected(null); setEditing(null); setNotice(''); };
   const archiveAllPublished = async () => {

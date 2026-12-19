@@ -2,6 +2,7 @@ import { getAdminEmailFromCookie } from './adminSession';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getWorkerSessionFromCookie } from './workerSession';
 import { getMemberSessionFromCookie } from './memberSession';
+import { getPortalIdentity } from './portalAuth';
 
 export type NewsletterViewer = {
   email: string;
@@ -42,18 +43,12 @@ export async function getNewsletterViewer(
     return { email: member.data.email, name: member.data.name, role: 'member' };
   }
 
-  const volunteer = await admin
-    .from('volunteer_applications')
-    .select('name,email,applicant_role,account_status')
-    .ilike('email', email)
-    .eq('status', 'approved')
-    .eq('account_status', 'active')
-    .neq('applicant_role', 'worker')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (volunteer.error || !volunteer.data) return null;
-  return { email: volunteer.data.email, name: volunteer.data.name, role: 'volunteer' };
+  // A supplied email/role is only a selector, never proof of identity. Volunteers
+  // authenticate through the portal session; verify its current active identity
+  // and require an exact match before returning a viewer.
+  const identity = await getPortalIdentity(request);
+  if (!identity || identity.role !== 'volunteer' || identity.email !== email) return null;
+  return { email: identity.email, name: identity.name, role: 'volunteer' };
 }
 
 export function getNewsletterViewerPayload(request: Request): ViewerPayload {

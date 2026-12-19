@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, ClipboardCheck, ClipboardList, Clock3, FileUp, LogOut, MessageCircle, PlayCircle, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import WorkspaceOpportunities from '../../../components/WorkspaceOpportunities';
 
@@ -30,7 +30,7 @@ export default function PortalTasksContent({ expectedRole }: { expectedRole: Rol
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const response = await fetch('/api/portal/tasks', { credentials: 'include', cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
@@ -40,14 +40,14 @@ export default function PortalTasksContent({ expectedRole }: { expectedRole: Rol
       setPayload(data); setError('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Your tasks are temporarily unavailable.'); }
     finally { setLoading(false); }
-  };
+  }, [expectedRole, router]);
 
   useEffect(() => {
     void load();
     const refreshTimer = window.setInterval(() => void load(), 300_000);
     const sessionTimer = window.setInterval(() => { void fetch('/api/portal/auth/refresh', { method: 'POST', credentials: 'include', cache: 'no-store' }).catch(() => undefined); }, 600_000);
     return () => { window.clearInterval(refreshTimer); window.clearInterval(sessionTimer); };
-  }, [expectedRole, router]);
+  }, [load]);
 
   async function signOut() { await fetch('/api/portal/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined); router.replace('/login'); }
   async function updateTask(id: string, status: 'in_progress' | 'submitted') {

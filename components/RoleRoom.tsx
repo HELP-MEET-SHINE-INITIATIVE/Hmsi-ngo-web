@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 
 type Role = 'worker' | 'volunteer' | 'member';
@@ -12,13 +12,13 @@ export default function RoleRoom({ role }: { role: Role }) {
   const [content, setContent] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const load = async () => {
+  const load = useCallback(async () => {
     const response = await fetch(`/api/portal/rooms/${role}`, { cache: 'no-store', credentials: 'include' });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The room is unavailable.');
     setMessages(data.messages || []);
-  };
-  useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : 'The room is unavailable.')); const timer = window.setInterval(() => void load().catch(() => undefined), 15_000); return () => window.clearInterval(timer); }, [role]);
+  }, [role]);
+  useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : 'The room is unavailable.')); const timer = window.setInterval(() => void load().catch(() => undefined), 15_000); return () => window.clearInterval(timer); }, [load]);
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!content.trim()) return;

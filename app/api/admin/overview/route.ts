@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
 
-  const [fundraisers, volunteers, workers, assignments, messageNotifications, featuredStories, newsArticles, fundraiserCampaigns] = await Promise.all([
+  const [fundraisers, volunteers, workers, assignments, messageNotifications, featuredStories, newsArticles, fundraiserCampaigns, privateHelpRequests] = await Promise.all([
     admin.from('fundraisers').select(FUNDRAISER_ADMIN_SELECT).order('created_at', { ascending: false }),
     admin.from('volunteer_applications').select('id,name,email,phone,interest,message,status,account_status,publisher_role,applicant_role,created_at').order('created_at', { ascending: false }),
     admin.from('workers').select('id,name,email,phone,role,status,onboarding_status,created_at').order('created_at', { ascending: false }),
@@ -22,6 +22,7 @@ export async function GET(request: Request) {
     admin.from('featured_story_drafts').select('id').limit(1),
     admin.from('news_articles').select('id').limit(1),
     admin.from('fundraisers').select('id,campaign_type,programme_name'),
+    admin.from('private_help_requests').select('id', { count: 'exact', head: true }),
   ]);
 
   const baseResults = { fundraisers, volunteers, workers, assignments };
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
   if (featuredStories.error) migrationWarnings.push('Run supabase/featured_stories_patch.sql to enable homepage featured-story submissions and approvals.');
   if (newsArticles.error) migrationWarnings.push('Run supabase/newsroom_patch.sql to enable news submissions and approvals.');
   if (fundraiserCampaigns.error) migrationWarnings.push('Run supabase/fundraiser_campaigns_patch.sql to enable organisation and programme campaign labels.');
+  if (privateHelpRequests.error) migrationWarnings.push('Run supabase/private_help_requests_patch.sql to enable private help requests and the reviewed campaign bridge.');
 
   return NextResponse.json({
     fundraisers: (fundraisers.data || []).map((fundraiser) => ({ ...fundraiser, ...(fundraiserCampaigns.data || []).find((campaign) => campaign.id === fundraiser.id) })),

@@ -59,6 +59,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (status && !ALLOWED_STATUSES.has(status)) {
       return NextResponse.json({ error: 'Invalid fundraiser status.' }, { status: 400 });
     }
+    if (status === 'active') {
+      const linkedHelpRequest = await admin.from('private_help_requests').select('id').eq('linked_fundraiser_id', id).maybeSingle();
+      if (!linkedHelpRequest.error && linkedHelpRequest.data) return NextResponse.json({ error: 'This campaign requires a separate publication approval in the private help-request review queue.' }, { status: 403 });
+    }
 
     if (status === 'rejected') {
       const deleted = await permanentlyDeleteFundraiser(admin, id);

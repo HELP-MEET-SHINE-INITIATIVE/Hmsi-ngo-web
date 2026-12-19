@@ -1,19 +1,17 @@
 import type { Metadata } from 'next';
-import CreateFundraiserContent from '../fundraise/create/CreateFundraiserContent';
+import PrivateHelpRequestForm from './PrivateHelpRequestForm';
 
 export const metadata: Metadata = {
-  title: 'Get Help from an NGO in Nigeria | HMSI',
-  description: 'Request support for medical bills, education, housing, or an urgent need through Help Meet Shine Initiative (HMSI) in Nigeria.',
+  title: 'Request Private Support | HMSI',
+  description: 'Send a private request for support review to Help Meet Shine Initiative. This is separate from public fundraising.',
   openGraph: {
-    title: 'Get Help from an NGO in Nigeria | HMSI',
-    description: 'Share your need with HMSI and learn how to request support for medical, education, housing, and emergency needs.',
+    title: 'Request Private Support | HMSI',
+    description: 'Contact HMSI privately about a support need. Submitting a request does not create a public fundraiser.',
     url: 'https://www.hmsi.org.ng/get-help',
   },
-  alternates: {
-    canonical: 'https://www.hmsi.org.ng/get-help',
-  },
+  alternates: { canonical: 'https://www.hmsi.org.ng/get-help' },
 };
 
 export default function GetHelpPage() {
-  return <CreateFundraiserContent mode="help" />;
+  return <PrivateHelpRequestForm />;
 }

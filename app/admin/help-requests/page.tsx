@@ -1,0 +1,14 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
+import PrivateHelpRequestQueue from '../../../components/PrivateHelpRequestQueue';
+import { ADMIN_SESSION_COOKIE, getAdminEmailFromCookie } from '../../../lib/adminSession';
+
+export const metadata: Metadata = { title: 'Private Support Requests | HMSI Admin', robots: { index: false, follow: false } };
+export const dynamic = 'force-dynamic';
+
+export default async function PrivateHelpRequestsPage() {
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  if (!getAdminEmailFromCookie(token ? `${ADMIN_SESSION_COOKIE}=${token}` : null)) redirect('/hmsi-control');
+  return <PrivateHelpRequestQueue />;
+}
