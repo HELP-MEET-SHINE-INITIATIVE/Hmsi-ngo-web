@@ -46,6 +46,7 @@ export const metadata: Metadata = {
   },
   alternates: {
     canonical: 'https://www.hmsi.org.ng',
+    types: { 'application/rss+xml': [{ url: '/rss.xml', title: 'HMSI Briefings' }] },
   },
   robots: {
     index: true,

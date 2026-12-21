@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Help-Meet Shine Initiative (HMSI) — Humanitarian &amp; Program Briefings</title>
+    <link>https://hmsi.org.ng</link>
+    <atom:link href="https://hmsi.org.ng/rss.xml" rel="self" type="application/rss+xml" />
+    <description>Official briefings, governance updates, and Project Feed a Home dispatches from Help-Meet Shine Initiative (CAC/IT/NO 125103).</description>
+    <language>en-ng</language>
+    <lastBuildDate>Mon, 21 Dec 2026 19:41:00 +0100</lastBuildDate>
+    <item>
+      <title>HMSI Humanitarian Security &amp; Food Security Briefing – Nigeria 2026</title>
+      <link>https://hmsi.org.ng/briefings/nigeria-2026</link>
+      <guid isPermaLink="false">hmsi-briefing-nigeria-2026-12-21</guid>
+      <pubDate>Mon, 21 Dec 2026 19:00:00 +0100</pubDate>
+      <author>contact@hmsi.org.ng (Help-Meet Shine Initiative)</author>
+      <category>Humanitarian Briefings</category>
+      <description>Date-stamped briefing covering conflict snapshots (221 events, 403 fatalities in Dec 2026 HAPI/HDX), acute food insecurity (34.7M ACAPS June-Aug 2026 projection; 5.8M BAY OCHA), displacement (4.7M national IOM DTM March 2026; 2.37M Lake Chad Basin), documented 2026 incidents, regional risk caveats, and Project Feed a Home in Edo State.</description>
+    </item>
+    <item>
+      <title>HMSI Master Grant, Governance &amp; Project Feed a Home Readiness Brief</title>
+      <link>https://docs.google.com/document/d/1GNHKRovokq2SmgsoEexyuheno1I20Q7rXsUPOWKHmh8/edit</link>
+      <guid isPermaLink="false">hmsi-master-readiness-brief-2026-12-21</guid>
+      <pubDate>Mon, 21 Dec 2026 19:30:00 +0100</pubDate>
+      <author>contact@hmsi.org.ng (Help-Meet Shine Initiative)</author>
+      <category>Governance &amp; Funding</category>
+      <description>Consolidated readiness brief covering CAC/IT/NO 125103, SCUML SC 121406403, SAM.gov UEI T9BAZ4LKK2E3, NCAGE SUBT7, TIN reconciliation notes, the NGN 45,000,000 Project Feed a Home rolling tranche model (NGN 165,000 per unit), and Anagkazo Child Hope Foundation MOU boundaries.</description>
+    </item>
+  </channel>
+</rss>
