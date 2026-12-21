@@ -37,7 +37,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.9.8
           terraform_wrapper: false
@@ -105,7 +105,7 @@ jobs:
         run: aws sts get-caller-identity --query '{Account:Account,Arn:Arn}' --output json
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.9.8
           terraform_wrapper: false
