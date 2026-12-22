@@ -37,6 +37,7 @@ Script these separately with Playwright:
 - Signed-in header: answer `**/api/portal/**` with `{ "profile": { "id": "1", "name": "Test", "email": "test@example.com", "role": "volunteer" } }`.
 - Database content: without Supabase these sections are empty. Answer their `/api/...` requests with long titles and one long link with no spaces.
 - Larger text: in a CDP session call `Page.enable`, then `Page.setFontSizes` with `{ "fontSizes": { "standard": 24 } }`. Dismiss the cookie banner, then check the header and open the drawer.
+- Homepage anchor links (`/#impact`, `/#start-here`). Sections above them render only once their data arrives, so answer the `/api/...` requests after about 1 second. With no data, or a slow answer, Chromium can hide a jump that stops short. Check that the target's top is 0 after a direct visit, after a menu click from another page and after a menu click while the homepage is loading. `components/KeepHashTargetInView.tsx` handles this.
 - Dynamic `[id]` pages and `/admin` pages.
 
 ## Watch out for
