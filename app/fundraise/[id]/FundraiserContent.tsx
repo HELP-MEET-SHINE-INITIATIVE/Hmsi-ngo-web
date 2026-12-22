@@ -230,7 +230,7 @@ export default function FundraiserContent() {
                 <span className="flex items-center gap-2"><ShieldCheck size={18} className="text-[#e1ad45]" /> Verified Request</span>
               </div>
               <div className="prose prose-lg max-w-none text-[#17221e] leading-relaxed">
-                <p className="wrap-anywhere">{fundraiser.description}</p>
+                <p className="wrap-anywhere whitespace-pre-line">{fundraiser.description}</p>
                 <p className="mt-6">HMSI has verified this request and will oversee the disbursement of funds to ensure they are used strictly for the stated purpose. We provide regular updates to all donors on the progress of the intervention.</p>
               </div>
             </div>
