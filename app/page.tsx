@@ -20,6 +20,7 @@ import MicroDonationFastTrack from "../components/MicroDonationFastTrack";
 import RecentSupportersTicker from "../components/RecentSupportersTicker";
 import VolunteerPublisherBanner from "../components/VolunteerPublisherBanner";
 import AwardRecognition from "../components/AwardRecognition";
+import KeepHashTargetInView from "../components/KeepHashTargetInView";
 import { LAUNCH_CAMPAIGN_ID } from "../lib/launchSeed";
 import {
   ArrowRight,
@@ -222,6 +223,7 @@ export default function Home() {
       </a>
 
       <SiteHeader tone="overlay" />
+      <KeepHashTargetInView />
 
       <section className="relative isolate min-h-[720px] overflow-hidden bg-[#17221e] text-white lg:min-h-[790px]">
         <Image
