@@ -84,7 +84,7 @@ export default function InstagramTrafficPage() {
                   <h3 className="mt-6 text-2xl font-black tracking-tight">{action.title}</h3>
                   <p className="mt-3 max-w-md text-sm leading-7 text-[#66716a]">{action.description}</p>
                 </div>
-                <Link href={action.href} className={`mt-8 inline-flex w-fit items-center gap-2 rounded-full px-5 py-3 text-xs font-black uppercase tracking-widest transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[#1e5b49] focus:ring-offset-2 ${action.tone}`}>{action.label} <ArrowUpRight size={16} aria-hidden="true" /></Link>
+                <Link href={action.href} className={`mt-8 inline-flex w-fit items-center gap-2 rounded-full px-4 sm:px-5 py-3 text-xs font-black uppercase tracking-wide sm:tracking-widest transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[#1e5b49] focus:ring-offset-2 ${action.tone}`}>{action.label} <ArrowUpRight size={16} aria-hidden="true" /></Link>
               </article>
             );
           })}

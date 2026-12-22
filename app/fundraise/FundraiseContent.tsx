@@ -96,10 +96,10 @@ export default function FundraiseContent() {
             <p className="mb-6 text-xs font-black uppercase tracking-[0.2em] text-[#e1ad45]">Help Me / Fundraising</p>
             <h1 className="mb-8 text-5xl font-black tracking-tight md:text-7xl">Every story deserves <br /><span className="text-[#e1ad45]">a better chapter.</span></h1>
             <p className="mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-white/70 md:text-xl">Join a community of givers supporting individual needs across Nigeria and Africa. Transparent, direct, and life-changing.</p>
-            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link href="/fundraise/create" className="flex items-center gap-2 rounded-full bg-[#e1ad45] px-10 py-4 text-sm font-black uppercase tracking-widest text-[#17221e] transition-all hover:bg-white"><Plus size={18} /> Start a Fundraiser</Link>
-              <Link href="#causes" className="rounded-full border border-white/30 px-10 py-4 text-sm font-black uppercase tracking-widest text-white transition-all hover:bg-white/10">Browse Causes</Link>
-              <Link href="/get-help?utm_source=fundraise&utm_medium=cta&utm_campaign=get_help_requests" className="rounded-full border border-[#e1ad45]/70 px-10 py-4 text-sm font-black uppercase tracking-widest text-[#e1ad45] transition-all hover:bg-[#e1ad45] hover:text-[#17221e]">Need help? Request support</Link>
+            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row sm:flex-wrap">
+              <Link href="/fundraise/create" className="text-center sm:shrink-0 sm:whitespace-nowrap flex items-center gap-2 rounded-full bg-[#e1ad45] px-5 sm:px-10 py-4 text-sm font-black uppercase tracking-wide sm:tracking-widest text-[#17221e] transition-all hover:bg-white"><Plus size={18} /> Start a Fundraiser</Link>
+              <Link href="#causes" className="text-center sm:shrink-0 sm:whitespace-nowrap rounded-full border border-white/30 px-5 sm:px-10 py-4 text-sm font-black uppercase tracking-wide sm:tracking-widest text-white transition-all hover:bg-white/10">Browse Causes</Link>
+              <Link href="/get-help?utm_source=fundraise&utm_medium=cta&utm_campaign=get_help_requests" className="text-center sm:shrink-0 sm:whitespace-nowrap rounded-full border border-[#e1ad45]/70 px-5 sm:px-10 py-4 text-sm font-black uppercase tracking-wide sm:tracking-widest text-[#e1ad45] transition-all hover:bg-[#e1ad45] hover:text-[#17221e]">Need help? Request support</Link>
             </div>
           </div>
         </section>
@@ -108,7 +108,7 @@ export default function FundraiseContent() {
 
         <section id="causes" className="mx-auto max-w-7xl px-6 py-12">
           <div className="mb-12 flex flex-col items-center justify-between gap-8 lg:flex-row">
-            <div className="no-scrollbar flex w-full items-center gap-2 overflow-x-auto pb-2 lg:w-auto">
+            <div className="flex w-full flex-wrap items-center justify-center gap-2 pb-2 lg:w-auto lg:justify-start">
               {categories.map((category) => {
                 const Icon = category.icon;
                 return (

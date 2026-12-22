@@ -69,7 +69,7 @@ export default async function ImpactPage() {
           </div>
         </section>
 
-        <section className="border-b border-[#d9d6ce] bg-white px-6 py-12 sm:px-8 sm:py-16"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 md:flex-row md:items-center"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-[#b56b3b]"><BadgeCheck size={15} /> Independent checks</p><h2 className="mt-3 text-3xl font-black tracking-[-0.04em]">Verify an HMSI volunteer certificate.</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-[#66716a]">Use a certificate number and private code to check an active certificate record without exposing the volunteer’s contact details.</p></div><Link href="/certificates/verify" className="inline-flex items-center gap-2 rounded-full bg-[#17221e] px-6 py-3 text-xs font-black uppercase tracking-widest text-white">Open verifier <ArrowRight size={15} /></Link></div></section>
+        <section className="border-b border-[#d9d6ce] bg-white px-6 py-12 sm:px-8 sm:py-16"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 md:flex-row md:items-center"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-[#b56b3b]"><BadgeCheck size={15} /> Independent checks</p><h2 className="mt-3 text-3xl font-black tracking-[-0.04em]">Verify an HMSI volunteer certificate.</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-[#66716a]">Use a certificate number and private code to check an active certificate record without exposing the volunteer’s contact details.</p></div><Link href="/certificates/verify" className="inline-flex shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-full bg-[#17221e] px-6 py-3 text-xs font-black uppercase tracking-widest text-white md:self-auto">Open verifier <ArrowRight size={15} /></Link></div></section>
 
         {loadError && <div className="mx-auto max-w-7xl px-6 pt-10"><div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700" role="alert">Fundraisers are temporarily unavailable. Please try again shortly.</div></div>}
 
@@ -101,7 +101,7 @@ export default async function ImpactPage() {
         <section className="bg-[#e9f0e9] px-6 py-16 sm:py-20">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div><p className="text-xs font-black uppercase tracking-[0.22em] text-[#b56b3b]">Have a need?</p><h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Start a verified fundraiser with HMSI.</h2></div>
-            <Link href="/get-help" className="inline-flex items-center gap-2 rounded-full bg-[#1e5b49] px-6 py-3 text-xs font-black uppercase tracking-widest text-white">Request support <ArrowRight size={15} /></Link>
+            <Link href="/get-help" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#1e5b49] px-6 py-3 text-xs font-black uppercase tracking-widest text-white">Request support <ArrowRight size={15} /></Link>
           </div>
         </section>
       </main>
