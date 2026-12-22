@@ -7,9 +7,3 @@
 
 /* Laptop screens with little height, such as 1280x720: used to keep the hero buttons in view. */
 @custom-variant short-desktop (@media (min-width: 64rem) and (max-height: 50rem));
-
-/* No sideways scrolling on any screen. `clip`, unlike `hidden`, does not break the sticky header. */
-html,
-body {
-  overflow-x: clip;
-}

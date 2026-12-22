@@ -136,8 +136,8 @@ export default function FundraiseContent() {
                     <div className="absolute left-4 top-4"><span className="rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[#1e5b49]">{displayCategory(fundraiser.category)}</span></div>
                   </div>
                   <div className="p-8">
-                    <h3 className="mb-3 text-xl font-black tracking-tight transition-colors group-hover:text-[#1e5b49]">{fundraiser.title}</h3>
-                    <p className="mb-8 line-clamp-2 text-sm leading-relaxed text-[#66716a]">{fundraiser.description}</p>
+                    <h3 className="wrap-anywhere mb-3 text-xl font-black tracking-tight transition-colors group-hover:text-[#1e5b49]">{fundraiser.title}</h3>
+                    <p className="wrap-anywhere mb-8 line-clamp-2 text-sm leading-relaxed text-[#66716a]">{fundraiser.description}</p>
                     <div className="space-y-4">
                       <div className="flex items-end justify-between">
                         <div><p className="text-lg font-black text-[#17221e]">₦{fundraiser.raisedAmount.toLocaleString()}</p><p className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">Raised of ₦{fundraiser.targetAmount.toLocaleString()}</p></div>
