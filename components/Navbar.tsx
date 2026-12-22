@@ -136,9 +136,9 @@ export function SiteHeader({ tone = 'solid' }: { tone?: 'solid' | 'overlay' }) {
     <header
       ref={headerRef}
       // While the drawer is open it sits above the cookie banner, so its last links stay reachable.
-      className={`${drawerOpen ? 'z-[90]' : 'z-50'} overflow-x-clip border-b ${overlay ? `absolute inset-x-0 top-0 border-white/15 text-white ${drawerOpen ? 'bg-[#17221e]' : ''}` : 'sticky top-0 border-[#d9d6ce] bg-[#f6f4ef]/95 text-[#17221e] backdrop-blur-xl'}`}
+      className={`${drawerOpen ? 'z-[90] flex max-h-dvh flex-col' : 'z-50'} border-b ${overlay ? `absolute inset-x-0 top-0 border-white/15 text-white ${drawerOpen ? 'bg-[#17221e]' : ''}` : 'sticky top-0 border-[#d9d6ce] bg-[#f6f4ef]/95 text-[#17221e] backdrop-blur-xl'}`}
     >
-      <div className={`mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-5 sm:px-8 lg:px-12 ${overlay ? 'py-5' : 'py-4'}`}>
+      <div className={`mx-auto flex w-full max-w-[1440px] shrink-0 flex-wrap items-center justify-between gap-3 px-5 sm:px-8 lg:px-12 ${overlay ? 'py-5' : 'py-4'}`}>
         <Link href="/" className={`group flex shrink-0 items-center gap-3 rounded-xl ${ring}`} aria-label="HMSI home">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#272178] shadow-sm transition-transform duration-200 group-hover:scale-105"><Image src="/logo.png" alt="HMSI logo" width={48} height={48} priority className="h-full w-full object-cover" /></span>
           {overlay ? (
@@ -168,7 +168,7 @@ export function SiteHeader({ tone = 'solid' }: { tone?: 'solid' | 'overlay' }) {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-desktop:ml-auto sm:gap-3">
           <div className="hidden desktop:block">
             <Dropdown
               name="Account"
@@ -204,7 +204,7 @@ export function SiteHeader({ tone = 'solid' }: { tone?: 'solid' | 'overlay' }) {
       </div>
 
       {drawerOpen && (
-        <div id="site-menu" data-menu="drawer" className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain border-t border-[#d9d6ce] bg-white text-[#17221e] shadow-xl desktop:hidden">
+        <div id="site-menu" data-menu="drawer" className="min-h-0 overflow-y-auto overscroll-contain border-t border-[#d9d6ce] bg-white text-[#17221e] shadow-xl desktop:hidden">
           <nav className="mx-auto grid max-w-3xl grid-cols-2 gap-x-3 gap-y-6 px-5 py-6 sm:px-8" aria-label="Mobile site navigation">
             {links.map((group) => (
               <div key={group.title}>

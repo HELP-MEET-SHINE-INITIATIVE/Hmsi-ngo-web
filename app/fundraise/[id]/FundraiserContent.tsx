@@ -223,14 +223,14 @@ export default function FundraiserContent() {
             </div>
 
             <div className="space-y-6">
-              <h1 className="text-4xl md:text-5xl font-black tracking-tight leading-tight">{fundraiser.title}</h1>
+              <h1 className="wrap-anywhere text-4xl md:text-5xl font-black tracking-tight leading-tight">{fundraiser.title}</h1>
               <div className="flex flex-wrap items-center gap-6 text-sm font-bold text-[#66716a] uppercase tracking-widest">
                 <span className="flex items-center gap-2"><Calendar size={18} className="text-[#e1ad45]" /> {new Date(fundraiser.createdAt).toLocaleDateString()}</span>
                 <span className="flex items-center gap-2"><Users size={18} className="text-[#e1ad45]" /> {Number(fundraiser.donorCount || 0).toLocaleString()} Donor{fundraiser.donorCount === 1 ? '' : 's'}</span>
                 <span className="flex items-center gap-2"><ShieldCheck size={18} className="text-[#e1ad45]" /> Verified Request</span>
               </div>
               <div className="prose prose-lg max-w-none text-[#17221e] leading-relaxed">
-                <p>{fundraiser.description}</p>
+                <p className="wrap-anywhere">{fundraiser.description}</p>
                 <p className="mt-6">HMSI has verified this request and will oversee the disbursement of funds to ensure they are used strictly for the stated purpose. We provide regular updates to all donors on the progress of the intervention.</p>
               </div>
             </div>

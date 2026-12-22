@@ -35,16 +35,20 @@ Script these separately with Playwright:
 
 - Open menus: each dropdown and the drawer stay on screen, close on Escape and outside click, and scroll on an 812x375 screen. Nothing (such as the cookie banner) may cover the last link.
 - Signed-in header: answer `**/api/portal/**` with `{ "profile": { "id": "1", "name": "Test", "email": "test@example.com", "role": "volunteer" } }`.
-- Database content: without Supabase these sections are empty. Answer their `/api/...` requests with long titles.
+- Database content: without Supabase these sections are empty. Answer their `/api/...` requests with long titles and one long link with no spaces.
+- Larger text: in a CDP session call `Page.enable`, then `Page.setFontSizes` with `{ "fontSizes": { "standard": 24 } }`. Dismiss the cookie banner, then check the header and open the drawer.
 - Dynamic `[id]` pages and `/admin` pages.
 
 ## Watch out for
 
-- `overflow-x: clip` on `html, body` stops `scrollWidth` from exceeding the screen width, even when content sticks out. Compare element edges instead, as the script does.
+- Never hide sideways overflow with `overflow-x: clip` or `hidden` on `html`, `body` or the header. Content that does not fit then cannot be reached at all. Fix the element that is too wide.
+- Keep 320px in the sizes. Some headings only overflow below 360px.
+- Text from the database needs `wrap-anywhere` where it is printed, or a long link sticks out. Search for every place that prints the field, including cards that receive it as a prop.
+- To check that a style change moved nothing else, build the old code too, serve it on a second port, and compare every element's box.
 - A fresh install has only the Open Sans font, so text is wider than with most system fonts.
 - Many pages are written on one very long line. When editing, match the element's whole opening tag, then check `git diff --word-diff`.
 - Some tests read source files as text (`tests/admin-navigation.test.mjs` reads `components/Navbar.tsx`), so run `npm test` after refactoring.
 
 ## Last run
 
-2026-12-22, Node 22.22.3: every static public page at the eight default sizes.
+2026-12-22, Node 22.22.3: every static public page at the nine default sizes.

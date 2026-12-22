@@ -213,7 +213,7 @@ export default function GtmPreviewPage() {
                   </label>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 max-[22.5rem]:flex-col">
                   <button
                     type="button"
                     onClick={handleSimulateBeginCheckout}
@@ -301,7 +301,7 @@ export default function GtmPreviewPage() {
                 <button
                   type="button"
                   onClick={handleSimulateHelpRequest}
-                  className="w-full rounded-xl bg-[#17221e] px-3 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#1d5b96]"
+                  className="w-full rounded-xl bg-[#17221e] px-3 py-2.5 [overflow-wrap:anywhere] text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#1d5b96]"
                 >
                   Fire `help_request_submitted`
                 </button>

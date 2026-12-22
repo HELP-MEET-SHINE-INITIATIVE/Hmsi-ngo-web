@@ -6,7 +6,7 @@ import { chromium as playwright } from 'playwright-core';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3100';
 const routes = (process.argv[2] || '/,/about').split(',');
-const sizes = (process.argv[3] || '360x800,375x812,768x1024,1024x768,1280x720,1366x768,1440x900,1920x1080')
+const sizes = (process.argv[3] || '320x640,360x800,375x812,768x1024,1024x768,1280x720,1366x768,1440x900,1920x1080')
   .split(',').map((size) => size.split('x').map(Number));
 
 // The package unpacks its system libraries by itself only on Amazon Linux.
@@ -55,7 +55,7 @@ function inspect() {
     cutButtons: buttons.filter((el) => outside([el.getBoundingClientRect()], limits(el.parentElement)) || el.scrollWidth > el.clientWidth + 1).map(name),
     wrappedHeader: [...document.querySelectorAll('header a, header button')].filter((el) => shown(el) && el.getAttribute('aria-label') !== 'HMSI home' && lineCount(el) > 1).map(name),
     wrappedButtons: buttons.filter((el) => lineCount(el) > 1).map(name),
-    // Not enough alone: with `overflow-x: clip` on html and body this never exceeds the width.
+    // Stays 0 if a page hides overflow on html or body, so the edge checks above are still needed.
     sideways: document.documentElement.scrollWidth - vw,
   };
 }
