@@ -34,8 +34,10 @@ Measured on 2026-12-22 at commit `2596608`, with Node 22.22.3 and npm 10.9.8.
 ## Watch out for
 
 - The main CI workflow (`.github/workflows/ci.yml`) runs only lint and build. It does not run either test suite, so run them yourself.
-- A Semgrep workflow also runs on pull requests that touch `app/`, `lib/`, `components/`, `scripts/` or `tests/`. It fails on `main` too (checked 2026-12-22 at `2596608`), so compare with `main` before assuming your change caused it. To compare, install `semgrep==1.99.0` in a virtual environment outside the repository and run this on both:
-  `semgrep --config .semgrep/hmsi-sensitive-header-logging.yml app lib components scripts tests --error --no-git-ignore --metrics=off`
+- A Semgrep workflow also runs on pull requests that touch `app/`, `lib/`, `components/`, `scripts/` or `tests/`. It passed all three steps locally on 2026-12-22. Run it with `semgrep==1.99.0` in a virtual environment outside the repository:
+  `semgrep --config .semgrep/hmsi-sensitive-header-logging.yml app lib components scripts tests --error --no-git-ignore --metrics=off` (no findings), then
+  `semgrep --test --config .semgrep/hmsi-sensitive-header-logging.yml tests/fixtures/semgrep-sensitive-header-logging.ts --metrics=off` (all pass).
+- When editing those rules, add a `ruleid:` or `ok:` line to that fixture. A pattern such as `$LOGGER.$METHOD(...)` also matches any imported function, so limit the callee by name. A logger or writer with an unusual name must be added to the callee pattern. The rules match only direct shapes, so they do not replace reading what gets logged.
 - `git diff --check` skips new files that are not staged, so it can pass without reading them. Stage them, then run `git diff --cached --check`. After committing, use `git diff --check origin/main...HEAD`.
 - The project targets Node 24.x (`package.json`, CI, README). `CONTRIBUTING.md` still says 20.x.
 - Use npm with `package-lock.json`, as CI does. A `pnpm-lock.yaml` is also committed.
