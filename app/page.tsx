@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Footer from "../components/Footer";
+import { SiteHeader } from "../components/Navbar";
 import FundraiserCard from "../components/FundraiserCard";
 import type { Fundraiser } from "../lib/fundraisers";
 import OpportunityFlash from "../components/OpportunityFlash";
@@ -29,12 +30,10 @@ import {
   Globe2,
   HeartHandshake,
   Mail,
-  Menu,
   Play,
   ShieldCheck,
   Sparkles,
   Users,
-  X,
   HelpCircle,
   Info,
   CheckCircle2,
@@ -119,7 +118,6 @@ function ImpactCounter({ target, suffix = "" }: { target: number; suffix?: strin
 }
 
 export default function Home() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterError, setNewsletterError] = useState('');
@@ -223,92 +221,7 @@ export default function Home() {
         Skip to content
       </a>
 
-      <header className="absolute inset-x-0 top-0 z-50 border-b border-white/15 text-white">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
-          <Link href="/" className="group flex items-center gap-3" aria-label="HMSI home">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#272178] shadow-sm transition-transform duration-200 group-hover:scale-105"><Image src="/logo.png" alt="HMSI logo" width={48} height={48} priority className="h-full w-full object-cover" /></span>
-            <span className="hidden border-l border-white/30 pl-3 text-[11px] font-bold uppercase leading-tight tracking-[0.2em] sm:block">
-              Help-Meet Shine
-              <br />
-              Initiative
-            </span>
-          </Link>
-
-          <nav className="hidden items-center gap-6 text-sm font-semibold lg:flex" aria-label="Primary navigation">
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/donate">Donate</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/fundraise">Support a cause</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/impact">Top impact</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/news">News</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/stories">Field Stories</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/volunteer">Volunteer</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/worker-apply">Work with HMSI</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/opportunities">Opportunities</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/school">HMSI School</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/member-apply">Join HMSI</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/about">About us</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/partnerships">Partner with us</Link>
-            <Link className="transition-colors hover:text-[#e1ad45]" href="/transparency">Transparency</Link>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="hidden rounded-full border border-white/35 px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-white transition hover:border-white hover:bg-white/10 sm:inline-flex"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/signup"
-              className="hidden rounded-full bg-white px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-[#17221e] transition hover:bg-[#e1ad45] sm:inline-flex"
-            >
-              Sign up
-            </Link>
-            <Link
-              href="/donate"
-              className="hidden rounded-full bg-[#e1ad45] px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-[#17221e] shadow-lg shadow-black/10 transition hover:bg-white sm:inline-flex"
-            >
-              Donate now
-            </Link>
-            <button
-              type="button"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-              aria-controls="homepage-mobile-menu"
-              onClick={() => setMenuOpen((open) => !open)}
-              className="rounded-full border border-white/30 p-3 transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:hidden"
-            >
-              {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-            </button>
-          </div>
-        </div>
-
-        {menuOpen && (
-          <nav id="homepage-mobile-menu" className="border-t border-white/15 bg-[#17221e]/95 px-6 py-6 backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
-            <div className="flex flex-col gap-5 text-sm font-semibold">
-              <Link href="/donate" onClick={() => setMenuOpen(false)}>Donate</Link>
-              <Link href="/fundraise" onClick={() => setMenuOpen(false)}>Support a cause</Link>
-              <Link href="/impact" onClick={() => setMenuOpen(false)}>Top impact</Link>
-              <Link href="/news" onClick={() => setMenuOpen(false)}>News</Link>
-              <Link href="/stories" onClick={() => setMenuOpen(false)}>Field Stories</Link>
-              <Link href="/volunteer" onClick={() => setMenuOpen(false)}>Volunteer</Link>
-              <Link href="/worker-apply" onClick={() => setMenuOpen(false)}>Work with HMSI</Link>
-              <Link href="/school" onClick={() => setMenuOpen(false)}>HMSI School</Link>
-              <Link href="/member-apply" onClick={() => setMenuOpen(false)}>Join HMSI</Link>
-              <Link href="/opportunities" onClick={() => setMenuOpen(false)}>Opportunities</Link>
-              <Link href="#impact" onClick={() => setMenuOpen(false)}>Our impact</Link>
-              <Link href="#start-here" onClick={() => setMenuOpen(false)}>How to help</Link>
-              <Link href="/about" onClick={() => setMenuOpen(false)}>About us</Link>
-              <Link href="/partnerships" onClick={() => setMenuOpen(false)}>Partner with us</Link>
-              <Link href="/transparency" onClick={() => setMenuOpen(false)}>Transparency</Link>
-              <div className="flex flex-wrap gap-3 border-t border-white/15 pt-5">
-                <Link href="/login" onClick={() => setMenuOpen(false)} className="inline-flex rounded-full border border-white/35 px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-white">Log in</Link>
-                <Link href="/signup" onClick={() => setMenuOpen(false)} className="inline-flex rounded-full bg-white px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-[#17221e]">Sign up</Link>
-              </div>
-              <Link href="/donate" onClick={() => setMenuOpen(false)} className="mt-2 inline-flex w-fit rounded-full bg-[#e1ad45] px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-[#17221e]">Donate now</Link>
-            </div>
-          </nav>
-        )}
-      </header>
+      <SiteHeader tone="overlay" />
 
       <section className="relative isolate min-h-[720px] overflow-hidden bg-[#17221e] text-white lg:min-h-[790px]">
         <Image
@@ -316,32 +229,36 @@ export default function Home() {
           alt="HMSI volunteers delivering support in a local community"
           fill
           priority
-          className="object-cover object-center opacity-65"
+          sizes="100vw"
+          className="h-full w-full object-cover object-center opacity-65"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#17221e] via-[#17221e]/75 to-[#17221e]/10" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#17221e] via-transparent to-[#17221e]/30" />
-        <div className="relative mx-auto flex min-h-[720px] max-w-[1440px] items-end px-5 pb-16 pt-36 sm:px-8 lg:min-h-[790px] lg:px-12 lg:pb-24">
-          <div className="max-w-3xl">
+        <div className="relative mx-auto flex min-h-[720px] max-w-[1440px] items-end px-5 pb-16 pt-36 sm:px-8 lg:min-h-[790px] lg:px-12 lg:pb-24 short-desktop:pt-28">
+          <div className="@container w-full max-w-3xl">
             <p className="mb-6 flex items-center gap-3 text-xs font-black uppercase tracking-[0.25em] text-[#e1ad45]">
               <span className="h-px w-10 bg-[#e1ad45]" /> Humanitarian news & action
             </p>
-            <h1 className="max-w-4xl text-5xl font-black leading-[0.94] tracking-[-0.055em] sm:text-7xl lg:text-[6.6rem]">
-              Donate. Volunteer. <span className="text-[#e1ad45]">Support community programmes.</span>
+            {/* Fluid size: follows the column width so "Support community" stays on one line, and is capped by
+                screen height so short laptop screens keep the buttons close. */}
+            <h1 className="text-balance text-[length:clamp(1.875rem,min(10cqi,10vh),5rem)] font-black leading-[0.98] tracking-[-0.045em]">
+              <span className="block">Donate. Volunteer.</span>{' '}
+              <span className="block text-[#e1ad45]">Support community programmes.</span>
             </h1>
-            <p className="mt-8 max-w-xl text-lg leading-8 text-white/80 sm:text-xl">
+            <p className="mt-8 max-w-xl text-lg leading-8 text-white/80 sm:text-xl short-desktop:mt-6">
               Help Meet Shine Initiative (HMSI) is a Nigerian nonprofit based in Benin City, Edo State. Our name expresses how we work: we walk alongside people and communities, help their potential become visible, and organize that support as a lasting social-impact initiative. <Link href="/about" className="font-bold text-[#e1ad45] underline decoration-[#e1ad45]/50 underline-offset-4 transition hover:text-white">Learn what HMSI means</Link>.
             </p>
-            <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Link href="/donate" className="group inline-flex items-center justify-center gap-3 rounded-full bg-[#e1ad45] px-7 py-4 text-sm font-black uppercase tracking-[0.15em] text-[#17221e] transition hover:bg-white">
+            <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center short-desktop:mt-7">
+              <Link href="/donate" className="group inline-flex shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-full bg-[#e1ad45] px-7 py-4 text-sm font-black uppercase tracking-[0.15em] text-[#17221e] transition hover:bg-white">
                 Donate to HMSI <ArrowUpRight size={18} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
               </Link>
-              <Link href="/fundraise" className="inline-flex items-center justify-center gap-3 rounded-full border border-white/40 px-7 py-4 text-sm font-bold text-white transition hover:border-white hover:bg-white/10">
+              <Link href="/fundraise" className="inline-flex shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-white/40 px-7 py-4 text-sm font-bold text-white transition hover:border-white hover:bg-white/10">
                 Support a verified cause <ArrowRight size={17} />
               </Link>
-              <Link href="/volunteer" className="inline-flex items-center justify-center gap-3 rounded-full border border-[#e1ad45]/70 px-7 py-4 text-sm font-bold text-[#e1ad45] transition hover:border-[#e1ad45] hover:bg-[#e1ad45]/10">
+              <Link href="/volunteer" className="inline-flex shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-[#e1ad45]/70 px-7 py-4 text-sm font-bold text-[#e1ad45] transition hover:border-[#e1ad45] hover:bg-[#e1ad45]/10">
                 Volunteer with HMSI <Users size={17} />
               </Link>
-              <Link href="/school" className="inline-flex items-center justify-center gap-3 rounded-full border border-white/30 px-7 py-4 text-sm font-bold text-white transition hover:border-white hover:bg-white/10">
+              <Link href="/school" className="inline-flex shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-white/30 px-7 py-4 text-sm font-bold text-white transition hover:border-white hover:bg-white/10">
                 Explore HMSI School <ArrowRight size={17} />
               </Link>
             </div>
@@ -504,7 +421,7 @@ export default function Home() {
                 <p className="mb-4 text-xs font-black uppercase tracking-[0.22em] text-[#b56b3b]">HMSI field information</p>
                 <h2 className="text-4xl font-black tracking-[-0.04em] sm:text-6xl">Field stories and updates.</h2>
               </div>
-              <Link href="/stories" aria-label="Explore all featured field stories" className="group inline-flex items-center gap-2 rounded-full px-1 py-2 text-sm font-black uppercase tracking-[0.13em] text-[#1e5b49] transition hover:text-[#b56b3b] focus:outline-none focus:ring-2 focus:ring-[#1e5b49] focus:ring-offset-4">Explore field stories <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" /></Link>
+              <Link href="/stories" aria-label="Explore all featured field stories" className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-1 py-2 text-sm font-black uppercase tracking-[0.13em] text-[#1e5b49] transition hover:text-[#b56b3b] focus:outline-none focus:ring-2 focus:ring-[#1e5b49] focus:ring-offset-4">Explore field stories <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" /></Link>
             </div>
 
             <div className="mt-12 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
@@ -634,7 +551,7 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <div className="mt-10 text-center"><Link href="/transparency" className="inline-flex items-center gap-2 rounded-full border border-[#1e5b49] px-5 py-3 text-xs font-black uppercase tracking-widest text-[#1e5b49] transition hover:bg-[#e9f0e9]">Review governance information <ArrowRight size={15} /></Link></div>
+          <div className="mt-10 text-center"><Link href="/transparency" className="inline-flex items-center gap-2 rounded-full border border-[#1e5b49] px-4 sm:px-5 py-3 text-xs font-black uppercase tracking-wide sm:tracking-widest text-[#1e5b49] transition hover:bg-[#e9f0e9]">Review governance information <ArrowRight size={15} /></Link></div>
         </section>
       </div>
 
