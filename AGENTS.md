@@ -24,4 +24,4 @@ Rules for every skill:
 | Skill | Use it when |
 | --- | --- |
 | [verify-changes](skills/verify-changes/SKILL.md) | Installing, testing or building the site, or before opening a pull request |
-| [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero or responsive styles |
+| [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero, responsive styles or homepage anchor links |
