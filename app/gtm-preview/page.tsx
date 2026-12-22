@@ -264,7 +264,7 @@ export default function GtmPreviewPage() {
                 <button
                   type="button"
                   onClick={handleSimulateVolunteer}
-                  className="w-full rounded-xl bg-[#17221e] px-3 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#b56b3b]"
+                  className="w-full rounded-xl bg-[#17221e] px-3 py-2.5 [overflow-wrap:anywhere] text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#b56b3b]"
                 >
                   Fire `volunteer_application_submitted`
                 </button>
