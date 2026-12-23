@@ -32,8 +32,6 @@ provider "supabase" {
 
 locals {
   github_subject = "repo:${var.github_repository}:environment:${var.github_environment}"
-  monitoring_on  = var.enable_staging_monitoring
-  supabase_on    = var.manage_supabase_project
 }
 
 # This resource is intentionally disabled by default. For HMSI's existing
@@ -109,7 +107,10 @@ resource "aws_iam_role" "github_monitoring" {
 
   name                 = var.github_oidc_role_name
   assume_role_policy   = data.aws_iam_policy_document.github_actions_assume[0].json
-  max_session_duration = 900
+  # AWS requires max_session_duration between 3600 and 43200 seconds
+  # (900 failed `terraform validate` with aws provider ~> 6.0). 3600 is
+  # the shortest session AWS allows for an IAM role.
+  max_session_duration = 3600
 
   tags = {
     Purpose = "staging-monitoring-provisioning"

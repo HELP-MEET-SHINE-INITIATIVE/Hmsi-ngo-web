@@ -21,7 +21,7 @@ jobs:
   generate-lockfile:
     name: Generate Terraform lockfile
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     # The job commits ONLY the generated .terraform.lock.hcl back to this
     # branch (the agent sandbox cannot download Actions logs/artifacts).
     # The workflow file itself is removed before the PR is opened, so no
@@ -64,6 +64,34 @@ jobs:
           cat validate-output.txt
           jq -r '.diagnostics[]? | "::error::\(.summary): \(.detail) [\(.range.filename // ""):\(.range.start.line // "")]"' validate-output.json || true
           jq -r '.diagnostics[]? | select(.severity == "warning") | "::warning::\(.summary): \(.detail)"' validate-output.json || true
+
+      - name: Setup TFLint (diagnostic replica of CI)
+        uses: terraform-linters/setup-tflint@v5
+        with:
+          tflint_version: v0.53.0
+
+      - name: TFLint capture diagnostics
+        continue-on-error: true
+        run: |
+          set +e
+          tflint --init --config="$GITHUB_WORKSPACE/infra/terraform/security-monitoring/.tflint.hcl" > tflint-init.txt 2>&1
+          cat tflint-init.txt
+          tflint --config="$GITHUB_WORKSPACE/infra/terraform/security-monitoring/.tflint.hcl" --format compact > tflint-output.txt 2>&1
+          echo "tflint_exit=$?" >> tflint-output.txt
+          cat tflint-output.txt
+          tflint --config="$GITHUB_WORKSPACE/infra/terraform/security-monitoring/.tflint.hcl" --format json > tflint-output.json 2>/dev/null
+          jq -r '.issues[]? | "::error::tflint \(.rule.name) (\(.rule.severity)): \(.message) [\(.range.filename):\(.range.start.line)]"' tflint-output.json || true
+
+      - name: Checkov capture diagnostics (diagnostic replica of CI)
+        continue-on-error: true
+        run: |
+          set +e
+          python3 -m pip install --quiet --break-system-packages checkov > checkov-install.txt 2>&1
+          echo "pip_exit=$?" >> checkov-install.txt
+          checkov -d "$GITHUB_WORKSPACE/infra/terraform/security-monitoring" --framework terraform -o json > checkov-output.json 2> checkov-stderr.txt
+          echo "checkov_exit=$?" >> checkov-stderr.txt
+          jq -r '[(if type == "array" then .[0] else . end) | .results.failed_checks[]?] | .[] | "::error::checkov \(.check_id) \(.check_name) [\(.file_path):\(.file_line_range[0])]"' checkov-output.json || head -c 2000 checkov-output.json
+          jq -r '[(if type == "array" then .[0] else . end) | .results.passed_checks[]?] | length | "::notice::checkov passed=\(.)"' checkov-output.json || true
 
       - name: Show generated lockfile
         run: cat .terraform.lock.hcl
