@@ -10,7 +10,7 @@ When you learn something a later session could reuse (a working procedure, a fix
 
 1. Update the matching skill, or create `skills/<short-name>/SKILL.md`.
 2. Add or update its line in the index.
-3. Notify the user. End your reply with a line starting **Skill learned:** (or **Skill updated:**), followed by the skill's name and one sentence on what it covers. If Gmail is connected, also email that line to the connected account's own address. Send it to no one else, and never write the address in this repository.
+3. Notify the user in your reply only. End your reply with a line starting **Skill learned:** (or **Skill updated:**), followed by the skill's name and one sentence on what it covers. Do not send email notifications for skills, including via a connected Gmail account, and never write the connected account's address in this repository.
 
 Rules for every skill:
 
@@ -25,3 +25,4 @@ Rules for every skill:
 | --- | --- |
 | [verify-changes](skills/verify-changes/SKILL.md) | Installing, testing or building the site, or before opening a pull request |
 | [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero, responsive styles or homepage anchor links |
+| [terraform-lockfile](skills/terraform-lockfile/SKILL.md) | Terraform CI fails on `-lockfile=readonly`, or provider constraints in `infra/terraform/security-monitoring/` change |
