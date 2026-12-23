@@ -16,7 +16,7 @@ The process deliberately does not strip `+` suffixes, rewrite domains, rely on a
 
 | Sequence | Artifact | Outcome |
 |---|---|---|
-| 1 | `hmsi_scoped_roles_rls_dry_run_migration.sql` | Adds identity/capability fields but leaves historic roles unbound. |
+| 1 | `hmsi_scoped_roles_rls_migration.sql` | Adds identity/capability fields but leaves historic roles unbound. |
 | 2 | `hmsi_role_identity_backfill_review_dry_run.sql` | Creates the private candidate-review queue and performs no role binding, activation, or capability grant. |
 | 3 | Protected role-review server workflow | Records reviewer identity, evidence reference, review decision, and approval request. |
 | 4 | Protected activation server workflow | Rechecks the candidate against the live Auth account, verifies independent approval, binds the Auth UUID, creates approved capability grants, and audits the result. |

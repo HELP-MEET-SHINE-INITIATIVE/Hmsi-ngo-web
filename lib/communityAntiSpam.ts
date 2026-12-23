@@ -1,26 +1,22 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-type RoomTable = 'community_posts' | 'community_comments';
+const MINUTE_LIMIT = 3;
+const HOURLY_LIMIT = 30;
 export function normalizeCommunityContent(content: string) { return content.replace(/\s+/g, ' ').trim(); }
 export function communityContentHash(content: string) { return createHash('sha256').update(normalizeCommunityContent(content).toLowerCase()).digest('hex'); }
 
-export async function checkCommunityAntiSpam(admin: SupabaseClient, table: RoomTable, actorKey: string, content: string) {
-  const normalized = normalizeCommunityContent(content);
-  const hash = communityContentHash(normalized);
-  const lastHour = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const lastMinute = new Date(Date.now() - 60 * 1000).toISOString();
-  const hourly = await admin.from(table).select('id', { count: 'exact', head: true }).eq('author_key', actorKey).gte('created_at', lastHour);
-  if (hourly.error) return { allowed: false, error: 'Anti-spam protection is temporarily unavailable.' };
-  const minute = await admin.from(table).select('id', { count: 'exact', head: true }).eq('author_key', actorKey).gte('created_at', lastMinute);
-  if (minute.error) return { allowed: false, error: 'Anti-spam protection is temporarily unavailable.' };
-  if ((minute.count || 0) >= 3) return { allowed: false, error: 'Please wait a minute before posting again.', status: 429 };
-  if ((hourly.count || 0) >= (table === 'community_posts' ? 12 : 30)) return { allowed: false, error: 'The hourly room posting limit has been reached. Please try again later.', status: 429 };
-  const duplicate = await admin.from(table).select('id').eq('author_key', actorKey).eq('content_hash', hash).gte('created_at', lastHour).limit(1);
-  if (duplicate.error) return { allowed: false, error: 'Anti-spam protection is temporarily unavailable.' };
-  if (duplicate.data?.length) return { allowed: false, error: 'The same content was recently posted. Please add a meaningful update instead.', status: 409 };
-  const urlCount = (normalized.match(/https?:\/\//gi) || []).length;
-  const repeatedCharacter = /(.)\1{9,}/.test(normalized);
-  const spamScore = Math.min(100, urlCount * 20 + (repeatedCharacter ? 40 : 0));
-  return { allowed: true, normalized, hash, spamScore, moderationStatus: spamScore >= 60 ? 'held' : 'published' as const };
+type AntiSpamResult = { allowed: true } | { allowed: false; error: string; status: number };
+
+/** Limits how often one author can post across the role rooms, and blocks repeats within an hour. */
+export async function checkRoomAntiSpam(admin: SupabaseClient, authorId: string, content: string): Promise<AntiSpamResult> {
+  const now = Date.now();
+  const recent = await admin.from('role_room_messages').select('content,created_at').eq('author_auth_user_id', authorId).gte('created_at', new Date(now - 60 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(HOURLY_LIMIT);
+  if (recent.error) return { allowed: false, error: 'Anti-spam protection is temporarily unavailable.', status: 503 };
+  const messages = recent.data || [];
+  if (messages.filter((message) => new Date(message.created_at).getTime() > now - 60 * 1000).length >= MINUTE_LIMIT) return { allowed: false, error: 'Please wait a minute before posting again.', status: 429 };
+  if (messages.length >= HOURLY_LIMIT) return { allowed: false, error: 'The hourly room posting limit has been reached. Please try again later.', status: 429 };
+  const hash = communityContentHash(content);
+  if (messages.some((message) => communityContentHash(message.content) === hash)) return { allowed: false, error: 'The same content was recently posted. Please add a meaningful update instead.', status: 409 };
+  return { allowed: true };
 }

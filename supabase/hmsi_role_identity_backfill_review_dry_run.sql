@@ -7,7 +7,7 @@
 --   identity or approval to activate a privileged role.
 --
 -- DEPENDENCY
---   Apply only after hmsi_scoped_roles_rls_dry_run_migration.sql has been
+--   Apply only after hmsi_scoped_roles_rls_migration.sql has been
 --   reviewed and persisted in the same environment. This package deliberately
 --   ends in ROLLBACK and cannot activate any person or role.
 --

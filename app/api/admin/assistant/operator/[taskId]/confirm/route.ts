@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAssistantAdminEmail, getAssistantSupabase, recordAssistantAudit } from '../../../../../../../lib/hmsiAssistant';
-import { checkCommunityAntiSpam } from '../../../../../../../lib/communityAntiSpam';
+import { checkRoomAntiSpam } from '../../../../../../../lib/communityAntiSpam';
 import { operatorHtml } from '../../../../../../../lib/hmsiOperator';
 import { sendResendEmailWithRetry } from '../../../../../../../lib/resendRetryQueue';
+import { ADMIN_ROOM_AUTHOR_ID, ROOM_MESSAGE_LIMIT } from '../../../../../../../lib/roleRooms';
 
 export const runtime = 'nodejs';
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
@@ -76,8 +77,9 @@ export async function POST(request: Request, context: { params: Promise<{ taskId
       result = { publication_id: article.data.id, status: 'pending_admin_approval', source_count: sourceUrls.length };
     } else if (actionType === 'volunteer_room_post' || actionType === 'worker_room_post') {
       const room = actionType === 'worker_room_post' ? 'worker' : 'volunteer'; const content = text(preview.content || preview.body, 5000); if (!content) throw new Error('The room-post preview is empty.');
-      const spam = await checkCommunityAntiSpam(admin, 'community_posts', `${adminEmail}:admin`, content); if (!spam.allowed) throw new Error(spam.error);
-      const post = await admin.from('community_posts').insert({ audience: room, author_name: 'HMSI Admin', author_role: 'admin', author_key: `${adminEmail}:admin`, content: spam.normalized, content_hash: spam.hash, moderation_status: 'published', spam_score: spam.spamScore }).select('id,audience,content,created_at').single();
+      if (content.length > ROOM_MESSAGE_LIMIT) throw new Error('Room posts are limited to 2,000 characters. Ask for a shorter version.');
+      const spam = await checkRoomAntiSpam(admin, ADMIN_ROOM_AUTHOR_ID, content); if ('error' in spam) throw new Error(spam.error);
+      const post = await admin.from('role_room_messages').insert({ room_role: room, author_auth_user_id: ADMIN_ROOM_AUTHOR_ID, author_name: 'HMSI Admin', content }).select('id').single();
       if (post.error || !post.data) throw new Error('The room post could not be saved.');
       result = { post_id: post.data.id, room: `${room}_room`, status: 'published' };
     } else throw new Error('Unsupported operator action.');

@@ -98,19 +98,25 @@ Every public fundraiser and featured story has a full detail page. Campaign and 
 
 ## Authenticated workspaces
 
-Volunteer and worker identities use the project’s browser session flow for the public-facing authenticated experience. The server still validates the viewer role for protected APIs. Administrators use a separate signed HTTP-only cookie session and do not rely on the hidden URL alone for security.
+Volunteers, workers, and members sign in with Supabase Auth. The session is kept in an HTTP-only cookie, renewed while a portal page is open, and checked on the server against the person’s current HMSI record. An email or role sent by the browser is never accepted as proof of identity. Administrators use a separate signed HTTP-only cookie session and do not rely on the hidden URL alone for security.
 
 ### Volunteer workspace
 
-Approved volunteers can use `/dashboard` and `/volunteer-room`. The volunteer dashboard exposes opportunities, messages and notifications, newsletter submissions, field-story submissions, newsroom submissions, assignments, profile information, and links to the shared collaboration room. Volunteer stories, news, and newsletter content enter the appropriate review workflow before publication or delivery.
+Approved volunteers can use `/dashboard` and `/volunteer-room`. The volunteer dashboard exposes opportunities, messages and notifications, newsletter submissions, field-story submissions, newsroom submissions, assignments, profile information, and a link to the volunteer room. Volunteer stories, news, and newsletter content enter the appropriate review workflow before publication or delivery.
 
 ### Worker workspace
 
-Approved workers can use `/worker-dashboard` and `/worker-room`. Workers can also access the volunteer room and approved volunteer-facing content, but volunteers cannot access the worker room. Worker submissions and assignments are separated from volunteer activity, and worker-room posts support worker-only comments and likes.
+Approved workers can use `/worker-dashboard` and `/worker-room`. Worker submissions and assignments are separated from volunteer activity. Workers and volunteers cannot open each other’s rooms.
 
-### Community rooms and moderation
+### Role rooms and moderation
 
-The volunteer room is a shared collaboration space for approved volunteers and workers. The worker room is restricted to active workers and administrators. Server-side role checks protect room reads, posts, comments, likes, and moderation actions. Workers can flag problematic volunteer-room comments; administrators can review flags, delete bad comments, and suspend or restore accounts.
+`/worker-room`, `/volunteer-room`, and `/member-room` are separate message rooms, stored in `role_room_messages`. Only active users with the matching role can read or post, and the server checks this on every request. A user who is suspended cannot post from that moment, but may be able to read a room for up to a minute. Rooms show plain messages; they have no comments or likes.
+
+- **Posting limits:** each person can post 3 messages a minute and 30 an hour. Repeating the same message within an hour is refused.
+- **Reports:** anyone in a room can report a message in it, with a reason.
+- **Moderation:** administrators can read all three rooms under **Moderation** in `/hmsi-control`, remove any message, and dismiss reports. Each removal keeps a private copy of the message with the administrator and time.
+
+Reports and removals need [`supabase/role_room_moderation_patch.sql`](supabase/role_room_moderation_patch.sql). The older `community_posts`, `community_comments`, and `community_likes` tables are no longer used by the website; their existing records are kept.
 
 ## Administration
 
@@ -123,8 +129,8 @@ The control center provides:
 - Editing, completion, archiving, restoration, and permanent deletion of fundraiser records.
 - Public donation URLs with tracking parameters that can be copied for rapid promotion.
 - Volunteer application approval, worker application approval, worker record creation, and account status management.
-- Volunteer-room and worker-room access, including administrator preview mode and return links.
-- Comment deletion, worker flags, review of moderation records, account suspension, and restoration.
+- Worker, volunteer, and member room messages, reported-message review, and message removal.
+- Account suspension and restoration for workers and volunteers.
 - Donations ledger access, including anonymous-donation status.
 - Contact messages, worker/admin replies, read states, and notifications.
 - Newsletter drafting, review, approval, delivery, and migration diagnostics.
@@ -199,7 +205,7 @@ Copy the variable names from [`.env.example`](.env.example). Values below are de
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Browser/server | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser/server | Public Supabase client key; protected by database policies |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Privileged Supabase operations in route handlers; never expose it to the browser |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Privileged Supabase operations in route handlers; never expose it to the browser. `SUPABASE_SECRET_KEY` is used instead when it is set |
 | `SUPABASE_STORAGE_BUCKET` | Server | Storage bucket for fundraiser and publisher images; defaults to `fundraiser-images` |
 | `NEXT_PUBLIC_PAYSTACK_KEY` | Browser | Paystack public checkout key |
 | `PAYSTACK_SECRET_KEY` | Server only | Paystack transaction verification |
@@ -209,12 +215,16 @@ Copy the variable names from [`.env.example`](.env.example). Values below are de
 | `HMSI_ADMIN_EMAIL` | Server only | Administrator login email |
 | `HMSI_ADMIN_PASSWORD` | Server only | Administrator login password |
 | `HMSI_ADMIN_SESSION_SECRET` | Server only | Secret used to sign the admin session cookie |
+| `PORTAL_SESSION_SECRET` | Server only | Must be set for portal sign-in to work; `HMSI_ADMIN_SESSION_SECRET` is accepted in its place |
+| `WORKER_SESSION_SECRET` | Server only | Signs ID-card sessions; falls back to `HMSI_ADMIN_SESSION_SECRET`, then `CRON_SECRET` |
+| `CRON_SECRET` | Server only | Authorizes the scheduled jobs in `vercel.json` |
+| `GEMINI_API_KEY` | Server only | HMSI Assistant and newsroom research |
 
 The public contact addresses are **support@hmsi.org.ng** for support and **contact@hmsi.org.ng** for general enquiries and partnerships. The public site describes HMSI as serving Nigeria and communities across Africa.
 
 ## Supabase setup and migrations
 
-Open the Supabase project’s SQL Editor and run the migrations in the following order. The patch files are designed for the current schema and should be kept in source control with application changes.
+For a new project, open the Supabase SQL Editor and run every file in this order. An existing project needs only the files it has not had yet. Keep the files in source control with application changes.
 
 | Order | File | Adds |
 |---:|---|---|
@@ -228,6 +238,51 @@ Open the Supabase project’s SQL Editor and run the migrations in the following
 | 8 | [`supabase/fundraiser_campaigns_patch.sql`](supabase/fundraiser_campaigns_patch.sql) | Organisation-wide and programme campaign metadata |
 | 9 | [`supabase/role_opportunities_community_patch.sql`](supabase/role_opportunities_community_patch.sql) | Opportunities, roles, applications, and related community data |
 | 10 | [`supabase/moderation_access_patch.sql`](supabase/moderation_access_patch.sql) | Volunteer account status and comment-flag moderation records |
+| 11 | [`supabase/hmsi_school_credentials_patch.sql`](supabase/hmsi_school_credentials_patch.sql) | Human Rights School, assessments, ID cards, and certificates |
+| 12 | [`supabase/hmsi_room_antispam_patch.sql`](supabase/hmsi_room_antispam_patch.sql) | Anti-spam fields on the older community tables |
+| 13 | [`supabase/hmsi_member_room_tasks_patch.sql`](supabase/hmsi_member_room_tasks_patch.sql) | Members, member applications, and member tasks |
+| 14 | [`supabase/hmsi_member_school_eligibility_patch.sql`](supabase/hmsi_member_school_eligibility_patch.sql) | School access for members |
+| 15 | [`supabase/hmsi_member_school_enrollment_requests_patch.sql`](supabase/hmsi_member_school_enrollment_requests_patch.sql) | Member requests to join the school |
+| 16 | [`supabase/portal_auth_identity_patch.sql`](supabase/portal_auth_identity_patch.sql) | Links between HMSI records and Supabase Auth users |
+| 17 | [`supabase/portal_access_events_patch.sql`](supabase/portal_access_events_patch.sql) | Portal activity history |
+| 18 | [`supabase/onboarding_ads_patch.sql`](supabase/onboarding_ads_patch.sql) | Onboarding, worker permissions, and advertising requests |
+| 19 | [`supabase/password_setup_links_patch.sql`](supabase/password_setup_links_patch.sql) | Password setup links |
+| 20 | [`supabase/editorial_review_patch.sql`](supabase/editorial_review_patch.sql) | Editorial review and retention |
+| 21 | [`supabase/news_reversible_archive_patch.sql`](supabase/news_reversible_archive_patch.sql) | News archive and restore |
+| 22 | [`supabase/volunteer_publisher_roles_patch.sql`](supabase/volunteer_publisher_roles_patch.sql) | Volunteer publisher roles and news submissions |
+| 23 | [`supabase/publisher_dispatch_workflow_patch.sql`](supabase/publisher_dispatch_workflow_patch.sql) | Publisher dispatch review |
+| 24 | [`supabase/hmsi_contributor_member_roles_patch.sql`](supabase/hmsi_contributor_member_roles_patch.sql) | Contributor roles for members |
+| 25 | [`supabase/retention_role_rooms_patch.sql`](supabase/retention_role_rooms_patch.sql) | Role-room messages, application archives, and 30-day removal records |
+| 26 | [`supabase/role_room_moderation_patch.sql`](supabase/role_room_moderation_patch.sql) | Role-room reports and moderation records |
+| 27 | [`supabase/community_tables_close_public_access_patch.sql`](supabase/community_tables_close_public_access_patch.sql) | Limits the retired community tables to the server |
+| 28 | [`supabase/assignment_notification_patch.sql`](supabase/assignment_notification_patch.sql) | Assignment email status |
+| 29 | [`supabase/work_assignment_management_patch.sql`](supabase/work_assignment_management_patch.sql) | Worker assignment controls |
+| 30 | [`supabase/volunteer_assignment_workflow_patch.sql`](supabase/volunteer_assignment_workflow_patch.sql) | Volunteer assignments |
+| 31 | [`supabase/volunteer_certificates_patch.sql`](supabase/volunteer_certificates_patch.sql) | Volunteer service certificates |
+| 32 | [`supabase/cross_role_location_duplicate_application_patch.sql`](supabase/cross_role_location_duplicate_application_patch.sql) | Applicant locations and duplicate-application checks |
+| 33 | [`supabase/hmsi_core_volunteer_opportunities_patch.sql`](supabase/hmsi_core_volunteer_opportunities_patch.sql) | Core volunteer opportunities |
+| 34 | [`supabase/hmsi_opportunity_remote_work_patch.sql`](supabase/hmsi_opportunity_remote_work_patch.sql) | Opportunity work modes |
+| 35 | [`supabase/hmsi_opportunity_visibility_leadership_patch.sql`](supabase/hmsi_opportunity_visibility_leadership_patch.sql) | Opportunity visibility and leadership roles |
+| 36 | [`supabase/donation_acknowledgements_patch.sql`](supabase/donation_acknowledgements_patch.sql) | Donation acknowledgement records |
+| 37 | [`supabase/donation_tracking_patch.sql`](supabase/donation_tracking_patch.sql) | Donation channels |
+| 38 | [`supabase/hmsi_donations_multi_currency_patch.sql`](supabase/hmsi_donations_multi_currency_patch.sql) | Donation currencies |
+| 39 | [`supabase/fundraiser_creator_contact_patch.sql`](supabase/fundraiser_creator_contact_patch.sql) | Fundraiser creator contact details |
+| 40 | [`supabase/fundraiser_public_column_privileges_hardening.sql`](supabase/fundraiser_public_column_privileges_hardening.sql) | Hides those contact details from public database access |
+| 41 | [`supabase/email_automation_patch.sql`](supabase/email_automation_patch.sql) | Email automation |
+| 42 | [`supabase/outreach_gallery_patch.sql`](supabase/outreach_gallery_patch.sql) | Outreach gallery |
+| 43 | [`supabase/personal_drive_intake_patch.sql`](supabase/personal_drive_intake_patch.sql) | Google Drive link intake |
+| 44 | [`supabase/hmsi_assistant_patch.sql`](supabase/hmsi_assistant_patch.sql) | HMSI Assistant documents and audit trail |
+| 45 | [`supabase/hmsi_news_worker_assistant_patch.sql`](supabase/hmsi_news_worker_assistant_patch.sql) | News research and worker assistant |
+| 46 | [`supabase/hmsi_operator_actions_patch.sql`](supabase/hmsi_operator_actions_patch.sql) | Assistant actions that need administrator confirmation |
+| 47 | [`supabase/traffic_analytics_patch.sql`](supabase/traffic_analytics_patch.sql) | Traffic analytics |
+| 48 | [`supabase/training_analytics_patch.sql`](supabase/training_analytics_patch.sql) | Training analytics |
+| 49 | [`supabase/traffic_analytics_cta_patch.sql`](supabase/traffic_analytics_cta_patch.sql) | Call-to-action analytics |
+| 50 | [`supabase/cta_alert_log_patch.sql`](supabase/cta_alert_log_patch.sql) | Weekly call-to-action alerts |
+| 51 | [`supabase/security_exception_alert_state_migration.sql`](supabase/security_exception_alert_state_migration.sql) | Security exception alert state |
+| 52 | [`supabase/hmsi_governance_foundation_patch.sql`](supabase/hmsi_governance_foundation_patch.sql) | Governance roles, delegations, and approvals |
+| 53 | [`supabase/people_operations_president_office_patch.sql`](supabase/people_operations_president_office_patch.sql) | People directory and President’s Office |
+
+[`supabase/hmsi_scoped_roles_rls_migration.sql`](supabase/hmsi_scoped_roles_rls_migration.sql) comes last and is not a routine step. It limits direct database access to the rooms and governance records. As supplied it ends in `ROLLBACK` and changes nothing; follow its [plan](docs/hmsi_scoped_roles_rls_migration_plan_2026-08-27.md) for the approvals needed to apply it. Once it is applied, run it again after any rerun of `schema.sql` or `role_opportunities_community_patch.sql`, because both files replace some of its policies. Each time you apply it, run `community_tables_close_public_access_patch.sql` afterwards to keep the retired community tables closed. The two `*_dry_run.sql` files are review drafts, not setup steps.
 
 The patches are intended to be idempotent where possible. If the admin dashboard reports that records are unavailable, copy the named migration file into the Supabase SQL Editor, run it, and refresh the dashboard. After a schema change, redeploy the latest application commit so the UI and database are in sync.
 
@@ -334,7 +389,9 @@ The main public routes are listed in [Public experience](#public-experience). Th
 | `/api/contact` | Contact-message submission and retrieval workflow |
 | `/api/messages` | Authenticated message, reply, and notification workflow |
 | `/api/newsletter` | Newsletter drafting, review, and delivery workflow |
-| `/api/community`, `/api/community/comments`, `/api/community/likes` | Protected room posts, comments, and likes |
+| `/api/portal/auth/*` | Portal sign-in, session renewal, and sign-out |
+| `/api/portal/rooms/[role]`, `/api/portal/rooms/[role]/reports` | Role-room messages and message reports |
+| `/api/admin/moderation` | Administrator-only room messages, reports, and message removal |
 | `/api/admin/*` | Administrator-only overview, moderation, approvals, assignments, and account actions |
 
 When adding an endpoint, keep authorization on the server, validate all incoming fields, return a useful error state, and avoid trusting browser-provided role claims.
@@ -357,9 +414,10 @@ See [`SECURITY.md`](SECURITY.md) for the vulnerability-reporting policy and secu
 
 | Symptom | Resolution |
 |---|---|
-| `Moderation records are unavailable` | Run [`supabase/moderation_access_patch.sql`](supabase/moderation_access_patch.sql), then refresh the admin dashboard. |
+| Room messages are unavailable | Run [`supabase/retention_role_rooms_patch.sql`](supabase/retention_role_rooms_patch.sql). |
+| Reports or message removal are unavailable | Run [`supabase/role_room_moderation_patch.sql`](supabase/role_room_moderation_patch.sql), then refresh the admin dashboard. |
 | Newsletter tables are unavailable | Run [`supabase/newsletter_patch.sql`](supabase/newsletter_patch.sql) and confirm the server-side Resend variables. |
-| Opportunities or community rooms are unavailable | Run [`supabase/role_opportunities_community_patch.sql`](supabase/role_opportunities_community_patch.sql). |
+| Opportunities are unavailable | Run [`supabase/role_opportunities_community_patch.sql`](supabase/role_opportunities_community_patch.sql). |
 | Anonymous donation insert fails | Run the updated [`supabase/donations_patch.sql`](supabase/donations_patch.sql) containing `is_anonymous`. |
 | Campaign purpose fields are unavailable | Run [`supabase/fundraiser_campaigns_patch.sql`](supabase/fundraiser_campaigns_patch.sql). |
 | Image upload fails | Confirm the Supabase URL, service-role key, bucket name, bucket policy, accepted type, and 8 MB limit. |

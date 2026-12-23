@@ -44,7 +44,7 @@ The target model distinguishes identity, role, capability, scope, and approval. 
 
 ## Database migration contents
 
-The accompanying [`hmsi_scoped_roles_rls_dry_run_migration.sql`](../supabase/hmsi_scoped_roles_rls_dry_run_migration.sql) is transaction-wrapped and ends with `ROLLBACK`. It checks its prerequisites before performing any DDL, does not change people/assignment/donation rows, and does not seed an actual President or administrator.
+The accompanying [`hmsi_scoped_roles_rls_migration.sql`](../supabase/hmsi_scoped_roles_rls_migration.sql) is transaction-wrapped and ends with `ROLLBACK`. It checks its prerequisites before performing any DDL, does not change people/assignment/donation rows, and does not seed an actual President or administrator.
 
 | Migration area | Change | Reason |
 |---|---|---|

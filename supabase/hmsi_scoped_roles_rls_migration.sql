@@ -14,10 +14,11 @@
 --   shared administrator credential or an arbitrary email address.
 --
 -- EXECUTION MODE
---   This is deliberately a dry run: it ends in ROLLBACK. Review all output and
---   validation queries in a disposable staging project. Only after the staged
---   tests and named-role approval succeed may an authorized database owner
---   change the FINAL ROLLBACK to COMMIT for a single controlled production run.
+--   As supplied, this file ends in ROLLBACK: running it checks everything and
+--   changes nothing. Review all output and validation queries in a disposable
+--   staging project. Only after the staged tests and named-role approval succeed
+--   may an authorized database owner change the FINAL ROLLBACK to COMMIT, in a
+--   reviewed copy, for a single controlled production run.
 --
 -- DEPENDENCIES
 --   Apply only after:
@@ -146,7 +147,8 @@ alter table public.organization_roles
 -- auth_user_id through a protected server route; email is retained only as
 -- audit-friendly display metadata.
 
-drop constraint if exists organization_roles_role_check;
+alter table public.organization_roles
+  drop constraint if exists organization_roles_role_check;
 alter table public.organization_roles
   add constraint organization_roles_role_check
   check (role in (
@@ -221,7 +223,8 @@ alter table public.role_capability_grants enable row level security;
 -- The authority register can support properly time-bounded delegated rights.
 -- The server layer must still require a valid delegation reason, scope, and
 -- expiry before writing a delegation record.
-drop constraint if exists authority_delegations_authority_scope_check;
+alter table public.authority_delegations
+  drop constraint if exists authority_delegations_authority_scope_check;
 alter table public.authority_delegations
   add constraint authority_delegations_authority_scope_check
   check (authority_scope in (
@@ -679,14 +682,14 @@ alter table public.role_capability_templates enable row level security;
 revoke all on table public.role_capability_templates from anon, authenticated;
 
 -- ============================================================================
--- 7. Read-only validation queries. Review output during the dry run.
+-- 7. Read-only validation queries. Review the output before relying on the change.
 -- ============================================================================
 select
-  table_name,
+  tablename,
   rowsecurity
 from pg_tables
 where schemaname = 'public'
-  and table_name in (
+  and tablename in (
     'approved_contact_directory',
     'organization_roles',
     'role_capability_grants',
@@ -700,7 +703,7 @@ where schemaname = 'public'
     'community_comments',
     'community_likes'
   )
-order by table_name;
+order by tablename;
 
 select
   tablename,
@@ -765,6 +768,7 @@ order by table_name, grantee, privilege_type;
 -- from inserted_role
 -- join public.role_capability_templates as template on template.role = 'president';
 
--- DRY RUN ONLY. Change to COMMIT only after all companion-plan staging gates are
--- met and a database owner has approved the exact production execution window.
+-- ROLLS BACK AS SUPPLIED. Change to COMMIT in a reviewed copy only after all
+-- companion-plan staging gates are met and a database owner has approved the exact
+-- production execution window.
 rollback;

@@ -1,59 +1,76 @@
 import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../lib/adminSession';
+import { hasSameOrigin } from '../../../../lib/editorialAdmin';
+import { isRoomRole } from '../../../../lib/roleRooms';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
-import { getNewsletterViewer } from '../../../../lib/newsletterAccess';
 
 export const runtime = 'nodejs';
+const SETUP_HINT = 'Run supabase/role_room_moderation_patch.sql in the Supabase SQL Editor.';
+function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 
+/** Recent messages in one role room, plus every report waiting for review. */
 export async function GET(request: Request) {
-  const adminEmail = getAdminEmailFromCookie(request.headers.get('cookie'));
-  if (!adminEmail) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!getAdminEmailFromCookie(request.headers.get('cookie'))) return error('Admin authentication required.', 401);
+  const room = new URL(request.url).searchParams.get('room') || 'worker';
+  if (!isRoomRole(room)) return error('Room not found.', 404);
   const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
-  const { data, error } = await admin.from('community_comment_flags').select('id,comment_id,post_id,reporter_email,reporter_role,reason,status,reviewed_by,reviewed_at,created_at').order('created_at', { ascending: false });
-  if (error) return NextResponse.json({ error: 'Moderation records are unavailable. Run supabase/moderation_access_patch.sql.' }, { status: 503 });
-  return NextResponse.json({ flags: data || [] });
-}
-
-export async function POST(request: Request) {
-  const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
-  try {
-    const body = await request.json();
-    const viewer = await getNewsletterViewer(request, admin, { email: body.email, role: body.role });
-    if (!viewer || (viewer.role !== 'worker' && viewer.role !== 'admin')) return NextResponse.json({ error: 'Only approved workers or administrators can flag comments.' }, { status: 403 });
-    const commentId = String(body.commentId || '').trim();
-    const reason = String(body.reason || 'Inappropriate or harmful comment.').trim().slice(0, 500);
-    if (!commentId) return NextResponse.json({ error: 'A comment is required.' }, { status: 400 });
-    const { data: comment } = await admin.from('community_comments').select('id,post_id').eq('id', commentId).maybeSingle();
-    if (!comment) return NextResponse.json({ error: 'This comment was not found.' }, { status: 404 });
-    const { data, error } = await admin.from('community_comment_flags').upsert({ comment_id: comment.id, post_id: comment.post_id, reporter_email: viewer.email, reporter_role: viewer.role, reason, status: 'pending' }, { onConflict: 'comment_id,reporter_email' }).select('id,comment_id,post_id,reason,status,created_at').single();
-    if (error) throw error;
-    return NextResponse.json({ flag: data }, { status: 201 });
-  } catch { return NextResponse.json({ error: 'We could not flag this comment.' }, { status: 500 }); }
+  if (!admin) return error('Supabase is not configured on the server.', 503);
+  const [messages, reports] = await Promise.all([
+    admin.from('role_room_messages').select('id,room_role,author_name,content,created_at').eq('room_role', room).order('created_at', { ascending: false }).limit(100),
+    admin.from('role_room_message_reports').select('id,message_id,room_role,message_author_name,message_content,message_created_at,reporter_name,reason,created_at').eq('status', 'pending').order('created_at', { ascending: false }).limit(200),
+  ]);
+  if (messages.error) return error('Room messages are unavailable. Run supabase/retention_role_rooms_patch.sql in the Supabase SQL Editor.', 503);
+  return NextResponse.json({ room, messages: messages.data || [], reports: reports.data || [], setupWarning: reports.error ? `Reports and message removal are not available yet. ${SETUP_HINT}` : null }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PATCH(request: Request) {
   const adminEmail = getAdminEmailFromCookie(request.headers.get('cookie'));
-  if (!adminEmail) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
-  const client = getSupabaseAdmin();
-  if (!client) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
-  try {
-    const body = await request.json();
-    const action = String(body.action || '');
-    if (action === 'delete_comment') {
-      const commentId = String(body.commentId || '').trim();
-      if (!commentId) return NextResponse.json({ error: 'A comment is required.' }, { status: 400 });
-      const { error } = await client.from('community_comments').delete().eq('id', commentId);
-      if (error) throw error;
-      await client.from('community_comment_flags').update({ status: 'resolved', reviewed_by: adminEmail, reviewed_at: new Date().toISOString() }).eq('comment_id', commentId);
-      return NextResponse.json({ deleted: true });
+  if (!adminEmail) return error('Admin authentication required.', 401);
+  if (!hasSameOrigin(request)) return error('Cross-site moderation is not allowed.', 403);
+  const admin = getSupabaseAdmin();
+  if (!admin) return error('Supabase is not configured on the server.', 503);
+  const body = await request.json().catch(() => ({}));
+  const review = { reviewed_by: adminEmail, reviewed_at: new Date().toISOString() };
+
+  if (body.action === 'dismiss_report') {
+    const reportId = typeof body.reportId === 'string' ? body.reportId.trim() : '';
+    if (!reportId) return error('A report is required.');
+    const dismissed = await admin.from('role_room_message_reports').update({ status: 'dismissed', ...review }).eq('id', reportId).eq('status', 'pending').select('id');
+    if (dismissed.error) return error('The report could not be updated.', 503);
+    if (!dismissed.data?.length) return error('This report has already been reviewed.', 409);
+    return NextResponse.json({ dismissed: true });
+  }
+
+  if (body.action === 'remove_message') {
+    const messageId = typeof body.messageId === 'string' ? body.messageId.trim() : '';
+    if (!messageId) return error('A message is required.');
+    const message = await admin.from('role_room_messages').select('id,room_role,author_auth_user_id,author_name,content,created_at').eq('id', messageId).maybeSingle();
+    if (message.error) return error('The message could not be loaded.', 503);
+
+    // Save the record first, so a message is never deleted without one.
+    const closed = await admin.from('role_room_message_reports').update({ status: 'removed', ...review }).eq('message_id', messageId).select('id');
+    if (closed.error) return error(`The message was not removed because the removal could not be recorded. ${SETUP_HINT}`, 503);
+    if (!message.data) return closed.data?.length ? NextResponse.json({ removed: true }) : error('This message has already been removed.', 404);
+    if (!closed.data?.length) {
+      const recorded = await admin.from('role_room_message_reports').insert({
+        message_id: message.data.id,
+        room_role: message.data.room_role,
+        message_author_auth_user_id: message.data.author_auth_user_id,
+        message_author_name: message.data.author_name,
+        message_content: message.data.content,
+        message_created_at: message.data.created_at,
+        reporter_name: 'HMSI Admin',
+        reason: 'Removed by an administrator.',
+        status: 'removed',
+        ...review,
+      });
+      if (recorded.error) return error('The message was not removed because the removal could not be recorded.', 503);
     }
-    const flagId = String(body.flagId || '').trim();
-    const status = body.status === 'dismissed' ? 'dismissed' : 'resolved';
-    if (!flagId) return NextResponse.json({ error: 'A moderation flag is required.' }, { status: 400 });
-    const { error } = await client.from('community_comment_flags').update({ status, reviewed_by: adminEmail, reviewed_at: new Date().toISOString() }).eq('id', flagId);
-    if (error) throw error;
-    return NextResponse.json({ updated: true });
-  } catch { return NextResponse.json({ error: 'We could not complete the moderation action.' }, { status: 500 }); }
+
+    const deleted = await admin.from('role_room_messages').delete().eq('id', messageId);
+    if (deleted.error) return error('The message could not be removed. Please try again.', 503);
+    return NextResponse.json({ removed: true });
+  }
+
+  return error('Unsupported moderation action.');
 }

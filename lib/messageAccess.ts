@@ -1,5 +1,6 @@
 import { getAdminEmailFromCookie } from './adminSession';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSignedInRecordId } from './signedInRecord';
 
 export type MessageViewer = {
   email: string;
@@ -26,10 +27,12 @@ export async function getMessageViewer(
   const role = payload.role === 'worker' ? 'worker' : null;
   if (!email || !role) return null;
 
+  const workerId = await getSignedInRecordId(request, 'worker', email);
+  if (!workerId) return null;
   const worker = await admin
     .from('workers')
     .select('name,email')
-    .ilike('email', email)
+    .eq('id', workerId)
     .eq('status', 'active')
     .maybeSingle();
 

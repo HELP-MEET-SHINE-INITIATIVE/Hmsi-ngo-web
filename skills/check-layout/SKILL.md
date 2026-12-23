@@ -34,6 +34,7 @@ description: Check the HMSI site's layout in a headless browser for cut-off cont
 Script these separately with Playwright:
 
 - Open menus: each dropdown and the drawer stay on screen, close on Escape and outside click, and scroll on an 812x375 screen. Nothing (such as the cookie banner) may cover the last link.
+- Role rooms and other pages that check the session on the server: answering `/api/...` in the browser is not enough, because the page redirects to `/login` first. Start the site with `SUPABASE_URL` pointing at a small local server that answers `/auth/v1/user` and `/rest/v1/<table>`, set `SUPABASE_SECRET_KEY` to any value, and add an `hmsi_portal_session` cookie in the format used by `portalCookie` in `tests/helpers/fakeSupabase.ts`.
 - Signed-in header: answer `**/api/portal/**` with `{ "profile": { "id": "1", "name": "Test", "email": "test@example.com", "role": "volunteer" } }`.
 - Database content: without Supabase these sections are empty. Answer their `/api/...` requests with long titles and one long link with no spaces.
 - Larger text: in a CDP session call `Page.enable`, then `Page.setFontSizes` with `{ "fontSizes": { "standard": 24 } }`. Dismiss the cookie banner, then check the header and open the drawer.
@@ -42,6 +43,7 @@ Script these separately with Playwright:
 
 ## Watch out for
 
+- If Chromium stops with `libnspr4.so: cannot open shared object file`, unpack `node_modules/@sparticuz/chromium/bin/al2023.tar.br` (Brotli, then tar) and set `LD_LIBRARY_PATH` to its `lib` folder.
 - A script that signs in or submits forms must drop `--disable-web-security` from `chromium.args` and use `http://localhost:3100`. With that flag the browser sends no `Origin` header, and some API routes then answer 403. They also reject a `127.0.0.1` origin.
 - Never hide sideways overflow with `overflow-x: clip` or `hidden` on `html`, `body` or the header. Content that does not fit then cannot be reached at all. Fix the element that is too wide.
 - Keep 320px in the sizes. Some headings only overflow below 360px.
@@ -54,3 +56,4 @@ Script these separately with Playwright:
 ## Last run
 
 2026-12-22, Node 22.22.3: every static public page at the nine default sizes.
+2026-12-23: the volunteer room at 360px, and the admin Moderation view at 360px and 1280px.
