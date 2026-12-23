@@ -27,6 +27,7 @@ const clientAuth = read('lib/auth.tsx');
 const directoryUi = read('components/WorkerDirectory.tsx');
 const recoveryApi = read('app/api/portal/auth/recover/route.ts');
 const portalTasksUi = read('app/portal/my-tasks/PortalTasksContent.tsx');
+const portalFetchHelper = read('lib/portalFetch.ts');
 const submissionsUi = read('components/DriveSubmissionPortal.tsx');
 const adminAssignmentsApi = read('app/api/admin/assignments/route.ts');
 const adminAssignmentsUi = read('app/admin/assignments/AssignmentsManager.tsx');
@@ -123,7 +124,9 @@ test('role dashboards provide focused menus, guided job actions, proof-link entr
   assert.match(portalTasksUi, /Submit proof/);
   assert.match(portalTasksUi, /Only HMSI administration can approve work as complete/);
   assert.match(portalTasksUi, /id="opportunities"/);
-  assert.match(portalTasksUi, /\/api\/portal\/auth\/refresh/);
+  assert.match(portalTasksUi, /portalFetch/);
+  assert.match(portalTasksUi, /renewPortalSession/);
+  assert.match(portalFetchHelper, /\/api\/portal\/auth\/refresh/);
 });
 
 test('the proof-link workspace returns to the role dispatcher and keeps submission guidance protected', () => {

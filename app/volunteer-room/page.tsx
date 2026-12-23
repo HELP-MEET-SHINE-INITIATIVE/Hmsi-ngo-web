@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import RoleRoom from '../../components/RoleRoom';
-import { getPortalIdentity } from '../../lib/portalAuth';
+import PortalSessionRestore from '../../components/PortalSessionRestore';
+import { getPortalIdentity, hasRenewablePortalSession } from '../../lib/portalAuth';
 
 export const metadata: Metadata = {
   title: 'Volunteer Community Room | HMSI',
@@ -14,7 +15,9 @@ export const dynamic = 'force-dynamic';
 
 export default async function VolunteerRoomPage() {
   const cookie = (await cookies()).toString();
-  const identity = await getPortalIdentity(new Request('https://www.hmsi.org.ng/volunteer-room', { headers: { cookie } }));
+  const request = new Request('https://www.hmsi.org.ng/volunteer-room', { headers: { cookie } });
+  const identity = await getPortalIdentity(request);
+  if (!identity && hasRenewablePortalSession(request)) return <PortalSessionRestore to="/volunteer-room" />;
   if (!identity || identity.role !== 'volunteer') redirect('/login');
   return <RoleRoom role="volunteer" />;
 }

@@ -6,7 +6,7 @@ const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 type WorkerSession = { workerId: string; email: string; exp: number };
 
-function secret() { return process.env.WORKER_SESSION_SECRET?.trim() || process.env.ADMIN_SESSION_SECRET?.trim() || process.env.CRON_SECRET?.trim() || ''; }
+function secret() { return process.env.WORKER_SESSION_SECRET?.trim() || process.env.HMSI_ADMIN_SESSION_SECRET?.trim() || process.env.ADMIN_SESSION_SECRET?.trim() || process.env.CRON_SECRET?.trim() || ''; }
 function sign(payload: string) { return createHmac('sha256', secret()).update(payload).digest('base64url'); }
 
 export function createWorkerSession(workerId: string, email: string) {
