@@ -39,6 +39,7 @@ export default function MemberAdminPanel() {
   useEffect(() => { load().catch((cause) => setError(cause instanceof Error ? cause.message : 'Member records are unavailable.')); }, [load]);
 
   const review = async (id: string, action: 'approve' | 'reject') => {
+    if (action === 'reject' && !window.confirm('Reject this membership application? Rejected records enter the 30-day retention window.')) return;
     setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch('/api/admin/members', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });

@@ -33,16 +33,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: `Admin data could not be loaded from the ${table} table. Check the Supabase schema and server key.` }, { status: 503, headers: NO_STORE });
   }
 
-  const [volunteersWithRole, opportunities, opportunityApplications] = await Promise.all([
+  const [volunteersWithRole, opportunities, opportunityApplicationsRich] = await Promise.all([
     admin.from('volunteer_applications').select('id,name,email,phone,interest,message,status,account_status,publisher_role,applicant_role,created_at').order('created_at', { ascending: false }),
-    admin.from('opportunities').select('id,title,description,audience,location,image_url,image_path,starts_at,ends_at,status,category,eligibility_note,requires_hmsi_certificate,member_visible,created_at').order('starts_at', { ascending: true }),
-    admin.from('opportunity_applications').select('id,opportunity_id,applicant_name,applicant_email,applicant_phone,applicant_role,status,reviewed_at,created_at').order('created_at', { ascending: false }),
+    admin.from('opportunities').select('id,title,description,audience,location,image_url,image_path,starts_at,ends_at,status,category,eligibility_note,requires_hmsi_certificate,member_visible,work_mode,created_at').order('starts_at', { ascending: true }),
+    admin.from('opportunity_applications').select('id,opportunity_id,applicant_name,applicant_email,applicant_phone,applicant_role,status,reviewed_at,reviewed_by,rejection_reason,created_at').order('created_at', { ascending: false }),
   ]);
+  const opportunityApplications = opportunityApplicationsRich.error
+    ? await admin.from('opportunity_applications').select('id,opportunity_id,applicant_name,applicant_email,applicant_phone,applicant_role,status,reviewed_at,created_at').order('created_at', { ascending: false })
+    : opportunityApplicationsRich;
 
   const migrationWarnings: string[] = [];
   const volunteerRows = volunteersWithRole.error ? volunteers.data || [] : volunteersWithRole.data || [];
   if (volunteersWithRole.error) migrationWarnings.push('Run supabase/role_opportunities_community_patch.sql to add applicant roles.');
   if (opportunities.error || opportunityApplications.error) migrationWarnings.push('Run supabase/role_opportunities_community_patch.sql to enable opportunities and opportunity applications.');
+  else if (opportunityApplicationsRich.error) migrationWarnings.push('Run supabase/opportunity_review_audit_patch.sql to enable reviewer identity, rejection notes, and admin action audit logs.');
   if (messageNotifications.error) migrationWarnings.push('Run supabase/messaging_patch.sql to show contact messages and enable admin/worker replies.');
   if (featuredStories.error) migrationWarnings.push('Run supabase/featured_stories_patch.sql to enable homepage featured-story submissions and approvals.');
   if (newsArticles.error) migrationWarnings.push('Run supabase/newsroom_patch.sql to enable news submissions and approvals.');
