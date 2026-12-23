@@ -21,19 +21,19 @@ git diff --check
 
 ## Baseline
 
-Measured on 2026-12-23 with the role-room change on top of `ca7b439`, with Node 22.22.3.
+Measured on 2026-12-23 with the approve, reject and delete changes on top of `644a188`, with Node 22.22.3.
 
 | Command | Result |
 | --- | --- |
 | `npm run lint` | 0 errors, 8 warnings |
 | `npm test` | 192 passed, 0 failed, 2 skipped (Semgrep not installed) |
-| `npm run test:vitest` | 77 passed |
+| `npm run test:vitest` | 99 passed |
 | `npm audit --omit=dev --audit-level=high` | 0 vulnerabilities |
 | `npm run build` | Succeeded with no `.env.local` |
 
 ## Watch out for
 
-- To test SQL without Supabase, use `@electric-sql/pglite` in a folder outside the repository. First create the `anon`, `authenticated` and `service_role` roles, an `auth` schema (`users`, `uid()`), a `storage` schema and Supabase's default grants, and remove `create extension` lines. Then run the files in the README's order. Every file in that table ran on an empty database on 2026-12-23. All but `hmsi_donations_multi_currency_patch.sql` also ran a second time.
+- To test SQL without Supabase, use `@electric-sql/pglite` in a folder outside the repository. First create the `anon`, `authenticated` and `service_role` roles, an `auth` schema (`users`, `uid()`), a `storage` schema, an empty `public.rls_auto_enable()` function (`hmsi_governance_foundation_patch.sql` needs it) and Supabase's default grants, and remove `create extension` lines. Then run the files in the README's order. Every file in that table ran on an empty database on 2026-12-23. All but `hmsi_donations_multi_currency_patch.sql` also ran a second time.
 - Run every new or edited SQL file this way. Tests that only match SQL text with regular expressions pass on files that Postgres rejects.
 - To check access rules, run `set local role anon` (or `authenticated`, with `request.jwt.claim.sub` set) inside a transaction and try the reads and writes.
 - To run API routes against that schema, point `SUPABASE_URL` at a small REST and auth stand-in. For route tests without a database, use `tests/helpers/fakeSupabase.ts`.
