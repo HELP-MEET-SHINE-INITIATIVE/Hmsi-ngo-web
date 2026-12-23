@@ -48,7 +48,7 @@ export function workerWelcomeTemplate(input: { name: string; role: 'worker' | 'v
 }
 
 export function volunteerAssignmentTemplate(input: { name: string; title: string; priority: string; dueAt: string | null; dashboardUrl: string }) {
-  const due = input.dueAt ? new Date(input.dueAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'No due date was set';
+  const due = input.dueAt ? `${new Date(input.dueAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' })} WAT` : 'No due date was set';
   const html = officialShell({
     eyebrow: 'HMSI Volunteer Assignment',
     title: 'A new volunteer assignment is ready',
@@ -59,7 +59,7 @@ export function volunteerAssignmentTemplate(input: { name: string; title: string
 }
 
 export function memberTaskTemplate(input: { name: string; title: string; priority: string; dueAt: string | null; dashboardUrl: string; cardOnly?: boolean }) {
-  const due = input.dueAt ? new Date(input.dueAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'No due date was set';
+  const due = input.dueAt ? `${new Date(input.dueAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' })} WAT` : 'No due date was set';
   const cardNote = input.cardOnly ? 'Open it on the phone where you activated your HMSI ID card. If your tasks do not open there, ask HMSI for a new card.' : 'Sign in with your HMSI portal password.';
   const html = officialShell({
     eyebrow: 'HMSI Member Task',
