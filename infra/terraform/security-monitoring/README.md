@@ -60,7 +60,7 @@ terraform show -no-color staging-monitoring.tfplan
 terraform apply staging-monitoring.tfplan
 ```
 
-The trust policy accepts only the exact repository `HELP-MEET-SHINE-INITIATIVE/Hmsi-ngo-web`, audience `sts.amazonaws.com`, and protected GitHub Environment `staging-monitoring`. The role session is limited to 15 minutes. The permissions policy is scoped to the created AMP workspace and contains only remote-write and metric-query actions.
+The trust policy accepts only the exact repository `HELP-MEET-SHINE-INITIATIVE/Hmsi-ngo-web`, audience `sts.amazonaws.com`, and protected GitHub Environment `staging-monitoring`. The role session is limited to 1 hour, the shortest `max_session_duration` AWS allows (3600 seconds). The permissions policy is scoped to the created AMP workspace and contains only remote-write and metric-query actions.
 
 The template also creates a 30-day CloudWatch log group tagged as aggregate security metrics. Do not send raw origins, headers, request bodies, cookies, tokens, personal data, or provider responses to it.
 

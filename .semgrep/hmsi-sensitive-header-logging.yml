@@ -10,34 +10,31 @@ rules:
       technology: [nextjs, typescript]
       confidence: high
       cwe: [CWE-532]
+    # A call counts as logging only if its name says so (LOG CALL, below).
+    # Without that, every function that reads a header, such as a session
+    # check, was reported as a leak.
     patterns:
       - pattern-either:
-          - pattern: console.$METHOD($REQ.headers.get("Authorization"))
-          - pattern: console.$METHOD($REQ.headers.get('Authorization'))
-          - pattern: console.$METHOD($REQ.headers.get("authorization"))
-          - pattern: console.$METHOD($REQ.headers.get("Cookie"))
-          - pattern: console.$METHOD($REQ.headers.get("cookie"))
-          - pattern: console.$METHOD($REQ.headers.get("Origin"))
-          - pattern: console.$METHOD($REQ.headers.get("origin"))
-          - pattern: console.$METHOD($REQ.headers.get("Referer"))
-          - pattern: console.$METHOD($REQ.headers.get("referer"))
-          - pattern: console.$METHOD($REQ.headers.get("Forwarded"))
-          - pattern: console.$METHOD($REQ.headers.get("forwarded"))
-          - pattern: console.$METHOD($REQ.headers.get("X-Forwarded-Host"))
-          - pattern: console.$METHOD($REQ.headers.get("x-forwarded-host"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("Authorization"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get('Authorization'))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("authorization"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("Cookie"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("cookie"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("Origin"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("origin"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("Referer"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("referer"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("Forwarded"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("forwarded"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("X-Forwarded-Host"))
-          - pattern: $LOGGER.$METHOD($REQ.headers.get("x-forwarded-host"))
+          - patterns:
+              - pattern-either:
+                  - pattern: $LOG(..., $REQ.headers.get($HEADER), ...)
+                  - pattern: "$LOG(..., {..., $KEY: $REQ.headers.get($HEADER), ...}, ...)"
+              - metavariable-regex:
+                  metavariable: $HEADER
+                  regex: (?i)^['"](authorization|cookie|origin|referer|forwarded|x-forwarded-host)['"]$
+          # Logging anything computed from a credential is also a leak.
+          - patterns:
+              - pattern: $LOG(..., $CONVERT($REQ.headers.get($HEADER), ...), ...)
+              - metavariable-regex:
+                  metavariable: $HEADER
+                  regex: (?i)^['"](authorization|cookie)['"]$
+              - metavariable-regex:
+                  metavariable: $CONVERT
+                  regex: ^(?!Boolean$)
+      - metavariable-regex:
+          metavariable: $LOG
+          # LOG CALL: console.*, loggers, log levels, audit and event writers.
+          regex: &log_call ^(console\??\.\w+|(.*\.)?(trace|debug|verbose|silly|info|notice|warn|warning|error|fatal|crit|critical|emerg|write|capture(Exception|Message|Event)|record\w*(Event|Audit)\w*)|(.*\W)?(log|logger|logging|logs|audit)(?![a-z])[\w?.]*|(.*\w)?(Log|Logger|Logging|Logs|Audit)(?![a-z])[\w?.]*)$
 
   - id: hmsi-sensitive-header-object-log
     languages: [typescript, javascript]
@@ -52,12 +49,19 @@ rules:
       cwe: [CWE-532]
     patterns:
       - pattern-either:
-          - pattern: console.$METHOD($REQ.headers)
-          - pattern: $LOGGER.$METHOD($REQ.headers)
-          - pattern: console.$METHOD(JSON.stringify($REQ.headers))
-          - pattern: console.$METHOD(JSON.stringify($REQ))
-          - pattern: $LOGGER.$METHOD(JSON.stringify($REQ.headers))
-          - pattern: $LOGGER.$METHOD(JSON.stringify($REQ))
+          - pattern: $LOG(..., $REQ.headers, ...)
+          - pattern: $LOG(..., <... $REQ.headers.entries() ...>, ...)
+          - pattern: $LOG(..., $CONVERT($REQ.headers, ...), ...)
+          - pattern: $LOG(..., JSON.stringify($CONVERT($REQ.headers, ...), ...), ...)
+          - pattern: "$LOG(..., {..., $KEY: $REQ.headers, ...}, ...)"
+          - patterns:
+              - pattern: $LOG(..., JSON.stringify($VALUE, ...), ...)
+              - metavariable-regex:
+                  metavariable: $VALUE
+                  regex: ^(.*\.)?(req|request|nextRequest|incomingRequest|headers|rawHeaders|reqHeaders|requestHeaders|incomingHeaders)$
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: *log_call
 
   - id: hmsi-sensitive-header-metric-label
     languages: [typescript, javascript]
@@ -119,18 +123,10 @@ rules:
       confidence: medium
       cwe: [CWE-532]
     patterns:
-      - pattern-either:
-          - pattern: console.$METHOD(`...${$REQ.headers.get("Origin")}...`)
-          - pattern: console.$METHOD(`...${$REQ.headers.get('Origin')}...`)
-          - pattern: console.$METHOD(`...${$REQ.headers.get("origin")}...`)
-          - pattern: console.$METHOD(`...${$REQ.headers.get("Authorization")}...`)
-          - pattern: console.$METHOD(`...${$REQ.headers.get("authorization")}...`)
-          - pattern: console.$METHOD(`...${$REQ.headers.get("Cookie")}...`)
-          - pattern: console.$METHOD(`...${$REQ.headers.get("cookie")}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get("Origin")}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get('Origin')}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get("origin")}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get("Authorization")}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get("authorization")}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get("Cookie")}...`)
-          - pattern: $LOGGER.$METHOD(`...${$REQ.headers.get("cookie")}...`)
+      - pattern: $LOG(..., `...${$REQ.headers.get($HEADER)}...`, ...)
+      - metavariable-regex:
+          metavariable: $HEADER
+          regex: (?i)^['"](authorization|cookie|origin|referer|forwarded|x-forwarded-host)['"]$
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: *log_call

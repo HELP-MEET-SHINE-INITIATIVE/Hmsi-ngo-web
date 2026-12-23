@@ -49,20 +49,17 @@ jobs:
               app lib components scripts tests \
               --error --no-git-ignore --metrics=off
 
+      # Checks each annotated line, so a rule that stops catching one leak fails
+      # here even while other lines in the fixture are still reported.
       - name: Execute the positive fixture contract in the pinned container
-        shell: bash
         run: |
-          set +e
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/src:ro" \
             --workdir /src \
             semgrep/semgrep:1.99.0 \
-            semgrep --config .semgrep/hmsi-sensitive-header-logging.yml \
+            semgrep --test --config .semgrep/hmsi-sensitive-header-logging.yml \
               tests/fixtures/semgrep-sensitive-header-logging.ts \
-              --error --no-git-ignore --metrics=off
-          status=$?
-          set -e
-          test "$status" -eq 1
+              --metrics=off
 
       - name: Confirm safe fixture is clean
         run: |
