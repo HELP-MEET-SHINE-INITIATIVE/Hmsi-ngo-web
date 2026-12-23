@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../../lib/supabaseAdmin';
 import { activationCodeMatches } from '../../../../../lib/portalAuth';
+import { releaseHeldTaskNotices } from '../../../../../lib/taskNotices';
 export const runtime = 'nodejs';
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 export async function POST(request: Request) {
@@ -21,5 +22,6 @@ export async function POST(request: Request) {
   if (linked.error) { await admin.auth.admin.deleteUser(created.data.user.id); return error('The portal identity could not be linked to its HMSI record.', 503); }
   const activated = await admin.from('hmsi_id_cards').update({ activated_at: new Date().toISOString() }).eq('id', card.data.id);
   if (activated.error) return error('The account was created, but the ID card activation could not be finalized.', 503);
+  await releaseHeldTaskNotices(admin, card.data.holder_role, card.data.holder_id);
   return NextResponse.json({ message: 'Your HMSI portal account is ready. You can now sign in.' }, { status: 201 });
 }

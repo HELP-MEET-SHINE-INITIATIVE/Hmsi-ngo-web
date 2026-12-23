@@ -42,8 +42,9 @@ export async function GET(request: Request) {
   }
   const assignments = await admin
     .from('hmsi_member_tasks')
-    .select('id,title,description,kind,priority,status,due_at,completion_note,created_at,updated_at,completed_at')
+    .select('id,title,description,kind,priority,status,due_at,completion_note,review_note,submitted_at,created_at,updated_at,completed_at')
     .eq('assigned_member_id', identity.profileId)
+    .eq('is_deleted', false)
     .order('due_at', { ascending: true, nullsFirst: false })
     .limit(100);
   if (assignments.error) return NextResponse.json({ error: 'Member tasks are temporarily unavailable.' }, { status: 503 });
@@ -103,11 +104,12 @@ export async function PATCH(request: Request) {
   if (status === 'submitted' && !completionNote) return NextResponse.json({ error: 'Add a completion note before submitting this task.' }, { status: 400 });
   const updated = await admin
     .from('hmsi_member_tasks')
-    .update({ status, completion_note: completionNote, updated_at: new Date().toISOString() })
+    .update({ status, completion_note: completionNote, submitted_at: status === 'submitted' ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
     .eq('id', id)
     .eq('assigned_member_id', identity.profileId)
+    .eq('is_deleted', false)
     .in('status', ['assigned', 'in_progress'])
-    .select('id,title,description,kind,priority,status,due_at,completion_note,created_at,updated_at,completed_at')
+    .select('id,title,description,kind,priority,status,due_at,completion_note,review_note,submitted_at,created_at,updated_at,completed_at')
     .single();
   if (updated.error || !updated.data) return NextResponse.json({ error: 'This task could not be updated or is not assigned to you.' }, { status: 403 });
   await admin.from('hmsi_member_task_events').insert({ task_id: id, actor_email: identity.email, actor_role: 'member', action: status, note: completionNote });

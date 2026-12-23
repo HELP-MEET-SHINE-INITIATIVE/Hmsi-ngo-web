@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { hashPasswordSetupToken } from '../../../lib/passwordSetup';
 import { attachPortalSession, signInPortal } from '../../../lib/portalAuth';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
+import { releaseHeldTaskNotices } from '../../../lib/taskNotices';
 
 export const runtime = 'nodejs';
 const GENERIC = 'This setup link is invalid, expired, or has already been used.';
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
     if (completed.error || !completed.data) return NextResponse.json({ error: GENERIC }, { status: 409 });
     const activated = await loaded.admin.from('hmsi_id_cards').update({ activated_at: new Date().toISOString() }).eq('id', loaded.card.holder_id ? loaded.link.hmsi_id_card_id : '').is('activated_at', null);
     if (activated.error) throw activated.error;
+    await releaseHeldTaskNotices(loaded.admin, role, profileData.id);
     const session = await signInPortal(email, password);
     const response = NextResponse.json({ user: session.identity, redirectTo: '/portal' }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
     return attachPortalSession(response, session.accessToken, session.refreshToken);

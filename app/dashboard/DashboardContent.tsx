@@ -120,6 +120,9 @@ export default function DashboardContent() {
     return <div className="min-h-screen bg-[#f6f4ef] text-[#17221e]"><HmsiRoomFlashPlacements /><header className="flex items-center justify-between border-b border-[#d9d6ce] bg-white px-5 py-4 sm:px-8"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">HMSI restricted workspace</p><p className="mt-1 text-sm font-bold">{viewer.name}</p></div><div className="flex items-center gap-2"><Link href="/portal/submissions" className="rounded-full bg-[#e9f0e9] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">File submissions</Link><button onClick={async () => { await fetch('/api/worker/session', { method: 'DELETE' }); await fetch('/api/member/session', { method: 'DELETE' }); logout(); }} className="rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600">Sign out</button></div></header><div className="mx-auto max-w-4xl px-5 pt-8 sm:px-8"><HmsiIdCardPanel /><WorkspaceOpportunities viewerRole="worker" /><WorkerRoomContributorStudio /></div><WorkerAssistantPanel /></div>;
   }
 
+  // MemberWorkspace only works with an activated ID card; password sign-ins use the portal task view.
+  if (viewer.role === 'member' && user) return <PortalTasksContent expectedRole="member" />;
+
   if (viewer.role === 'member') return <MemberWorkspace name={viewer.name} logout={logout} />;
 
   const userActivities = data.activities.sort((a: any, b: any) => 

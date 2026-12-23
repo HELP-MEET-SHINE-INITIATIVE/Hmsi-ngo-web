@@ -21,18 +21,19 @@ git diff --check
 
 ## Baseline
 
-Measured on 2026-12-22 at commit `2596608`, with Node 22.22.3 and npm 10.9.8.
+Measured on 2026-12-23 with the task notice change on top of `f61e65e`, with Node 22.22.3 and npm 10.9.8.
 
 | Command | Result |
 | --- | --- |
 | `npm run lint` | 0 errors, 9 warnings |
 | `npm test` | 192 passed, 0 failed, 2 skipped (Semgrep not installed) |
-| `npm run test:vitest` | 28 passed |
+| `npm run test:vitest` | 45 passed |
 | `npm audit --omit=dev --audit-level=high` | 0 vulnerabilities |
 | `npm run build` | Succeeded with no `.env.local` |
 
 ## Watch out for
 
+- To run API routes against the repository's schema without Supabase, load `supabase/*.sql` (not the dry-run files) into `@electric-sql/pglite` one statement at a time, retrying until nothing more succeeds, and point `SUPABASE_URL` at a small REST and auth stand-in. Loading whole files fails on dependencies between them.
 - The main CI workflow (`.github/workflows/ci.yml`) runs only lint and build. It does not run either test suite, so run them yourself.
 - A Semgrep workflow also runs on pull requests that touch `app/`, `lib/`, `components/`, `scripts/` or `tests/`. It passed all three steps locally on 2026-12-22. Run it with `semgrep==1.99.0` in a virtual environment outside the repository:
   `semgrep --config .semgrep/hmsi-sensitive-header-logging.yml app lib components scripts tests --error --no-git-ignore --metrics=off` (no findings), then

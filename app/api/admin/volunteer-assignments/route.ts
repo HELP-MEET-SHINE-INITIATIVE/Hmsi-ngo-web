@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../lib/adminSession';
 import { hasSameOrigin } from '../../../../lib/editorialAdmin';
-import { sendHmsiNotification, volunteerAssignmentTemplate } from '../../../../lib/hmsiNotifications';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
+import { noticeKey, noticeMessage, resendTaskNotice, sendVolunteerTaskNotice } from '../../../../lib/taskNotices';
 import { isUuid, isVolunteerAssignmentCategory, isVolunteerAssignmentPriority, normalizeOptionalDate } from '../../../../lib/volunteerAssignments';
 
 export const runtime = 'nodejs';
 const RECOVERY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-const assignmentSelect = 'id,title,description,category,priority,status,assigned_volunteer_id,assigned_by,due_at,proof_required,completion_note,admin_note,review_note,reviewed_by,reviewed_at,completed_at,notification_status,notification_message_id,notification_sent_at,created_at,updated_at,is_deleted,recovery_until';
+const assignmentSelect = 'id,title,description,category,priority,status,assigned_volunteer_id,assigned_by,due_at,proof_required,completion_note,admin_note,review_note,reviewed_by,reviewed_at,completed_at,notification_status,notification_message_id,notification_sent_at,notification_error,created_at,updated_at,is_deleted,recovery_until';
 
 function failure(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 function actorFor(request: Request) { return getAdminEmailFromCookie(request.headers.get('cookie')); }
@@ -78,21 +78,16 @@ export async function POST(request: Request) {
     const created = await admin.from('volunteer_assignments').insert({ title, description, category, priority, assigned_volunteer_id: volunteerId, assigned_by: actor, due_at: dueAt, proof_required: Boolean(body.proofRequired), admin_note: safeText(body.adminNote, 4000) || null, idempotency_key: idempotencyKey, is_deleted: false }).select(assignmentSelect).single();
     if (created.error || !created.data) throw created.error || new Error('Assignment insert failed.');
     await recordEvent(admin, created.data.id, actor, 'created', null, { category, priority, proof_required: Boolean(body.proofRequired) });
-    const portalBase = process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.hmsi.org.ng';
-    let notification = { sent: false, status: 'not_sent', messageId: null as string | null, error: volunteer.data.auth_user_id ? null : 'activation_required' };
+    // Without a portal password the notice is held, then sent by releaseHeldTaskNotices once one is set.
+    let notification: { sent: boolean; status: string; messageId: string | null } = { sent: false, status: 'activation_required', messageId: null };
     if (volunteer.data.auth_user_id) {
-      try {
-        const email = volunteerAssignmentTemplate({ name: volunteer.data.name, title, priority, dueAt, dashboardUrl: `${portalBase}/portal/my-tasks` });
-        const dispatched = await sendHmsiNotification({ sender: 'onboarding', to: [volunteer.data.email], subject: `New HMSI volunteer assignment: ${title}`, ...email, idempotencyKey: `volunteer_assignment_${created.data.id}` });
-        notification = dispatched.sent ? { sent: true, status: 'sent', messageId: dispatched.messageId, error: null } : notification;
-      } catch (mailError) {
-        console.error('[Admin] Volunteer assignment notification failed:', mailError instanceof Error ? mailError.message : 'unknown');
-        notification = { sent: false, status: 'failed', messageId: null, error: 'delivery_failed' };
-      }
+      notification = await sendVolunteerTaskNotice(admin, created.data, volunteer.data, { actor, actorRole: 'admin', idempotencyKey: noticeKey('volunteer', created.data.id) });
+    } else {
+      // The notification_status check constraint has no "not sent" value: a held notice stays pending.
+      const held = await admin.from('volunteer_assignments').update({ notification_status: 'pending', notification_error: 'activation_required' }).eq('id', created.data.id);
+      if (held.error) console.warn('[Admin] Held volunteer notice was not recorded.');
     }
-    await admin.from('volunteer_assignments').update({ notification_status: notification.status, notification_message_id: notification.messageId, notification_sent_at: notification.sent ? new Date().toISOString() : null, notification_error: notification.error }).eq('id', created.data.id);
-    await recordEvent(admin, created.data.id, actor, notification.sent ? 'notified' : 'notification_failed', null, { delivery_status: notification.error || notification.status });
-    return NextResponse.json({ assignment: { ...created.data, notification_status: notification.status }, notification: { sent: notification.sent, status: notification.error || notification.status, messageId: notification.messageId } }, { status: 201 });
+    return NextResponse.json({ assignment: { ...created.data, notification_status: notification.status === 'activation_required' ? 'pending' : notification.status }, notification }, { status: 201 });
   } catch (cause) {
     console.error('[Admin] Failed to create volunteer assignment:', cause instanceof Error ? cause.message : 'unknown');
     return failure('Volunteer assignment could not be created. Run the volunteer-assignment migration if this is a new installation.', 503);
@@ -122,6 +117,11 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ assignment: restored.data });
     }
     if (existing.data.is_deleted) return failure('This assignment is in recovery. Restore it before editing.', 409);
+    if (action === 'resend_notice') {
+      const notification = await resendTaskNotice(admin, 'volunteer', id, actor);
+      if (!notification) return failure('This assignment is closed or its volunteer is no longer active.', 409);
+      return NextResponse.json({ notification, message: noticeMessage(notification, 'volunteer') });
+    }
     const now = new Date().toISOString();
     if (action === 'approve_completion') {
       if (existing.data.status !== 'submitted') return failure('Only submitted volunteer work can be approved.', 409);

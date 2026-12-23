@@ -14,7 +14,6 @@ import {
   Heart, 
   Users, 
   Calendar,
-  CheckCircle2,
   AlertCircle
 } from "lucide-react";
 
@@ -232,22 +231,6 @@ export default function FundraiserContent() {
               <div className="prose prose-lg max-w-none text-[#17221e] leading-relaxed">
                 <p className="wrap-anywhere whitespace-pre-line">{fundraiser.description}</p>
                 <p className="mt-6">HMSI has verified this request and will oversee the disbursement of funds to ensure they are used strictly for the stated purpose. We provide regular updates to all donors on the progress of the intervention.</p>
-              </div>
-            </div>
-
-            <div className="pt-10 border-t border-[#d9d6ce]">
-              <h3 className="text-xl font-black mb-6">Updates</h3>
-              <div className="space-y-8">
-                <div className="flex gap-6">
-                  <div className="w-12 h-12 rounded-full bg-[#e9f0e9] flex items-center justify-center text-[#1e5b49] flex-shrink-0">
-                    <CheckCircle2 size={24} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-black uppercase tracking-widest text-[#1e5b49] mb-1">Verification Complete</p>
-                    <p className="text-xs text-[#66716a] mb-3 font-bold uppercase">{new Date(fundraiser.createdAt).toLocaleDateString()}</p>
-                    <p className="text-[#66716a]">The HMSI field team has visited the family and confirmed the medical requirements with the hospital. The fundraiser is now officially verified.</p>
-                  </div>
-                </div>
               </div>
             </div>
           </section>
