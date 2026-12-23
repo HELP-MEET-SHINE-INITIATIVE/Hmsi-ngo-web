@@ -102,14 +102,14 @@ data "aws_iam_policy_document" "github_actions_assume" {
   }
 }
 
+# max_session_duration is 3600, the shortest session AWS allows for an
+# IAM role (AWS requires 3600-43200; 900 failed `terraform validate`
+# with the aws provider ~> 6.0).
 resource "aws_iam_role" "github_monitoring" {
   count = var.enable_github_oidc ? 1 : 0
 
   name                 = var.github_oidc_role_name
   assume_role_policy   = data.aws_iam_policy_document.github_actions_assume[0].json
-  # AWS requires max_session_duration between 3600 and 43200 seconds
-  # (900 failed `terraform validate` with aws provider ~> 6.0). 3600 is
-  # the shortest session AWS allows for an IAM role.
   max_session_duration = 3600
 
   tags = {
