@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, ClipboardCheck, ClipboardList, Clock3, FileUp, LogOut, MessageCircle, PlayCircle, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import WorkspaceOpportunities from '../../../components/WorkspaceOpportunities';
+import { portalFetch, renewPortalSession } from '../../../lib/portalFetch';
 
 type Role = 'worker' | 'volunteer' | 'member';
 type Assignment = { id: string; title: string; description: string; kind: string; priority?: string | null; status: string; due_at: string | null; proof_required?: boolean; proof_count?: number; completion_note?: string | null; review_note?: string | null; created_at: string; updated_at: string };
@@ -32,7 +33,7 @@ export default function PortalTasksContent({ expectedRole }: { expectedRole: Rol
 
   const load = async () => {
     try {
-      const response = await fetch('/api/portal/tasks', { credentials: 'include', cache: 'no-store' });
+      const response = await portalFetch('/api/portal/tasks');
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) { router.replace('/login'); return; }
       if (!response.ok) throw new Error(data.error || 'Your tasks are temporarily unavailable.');
@@ -45,7 +46,7 @@ export default function PortalTasksContent({ expectedRole }: { expectedRole: Rol
   useEffect(() => {
     void load();
     const refreshTimer = window.setInterval(() => void load(), 300_000);
-    const sessionTimer = window.setInterval(() => { void fetch('/api/portal/auth/refresh', { method: 'POST', credentials: 'include', cache: 'no-store' }).catch(() => undefined); }, 600_000);
+    const sessionTimer = window.setInterval(() => { void renewPortalSession().catch(() => undefined); }, 600_000);
     return () => { window.clearInterval(refreshTimer); window.clearInterval(sessionTimer); };
   }, [expectedRole, router]);
 
@@ -53,7 +54,7 @@ export default function PortalTasksContent({ expectedRole }: { expectedRole: Rol
   async function updateTask(id: string, status: 'in_progress' | 'submitted') {
     setUpdatingId(id); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/portal/tasks', { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status, completion_note: notes[id] || undefined }) });
+      const response = await portalFetch('/api/portal/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status, completion_note: notes[id] || undefined }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.task) throw new Error(data.error || 'This task could not be updated.');
       setPayload((current) => current ? { ...current, assignments: current.assignments.map((assignment) => assignment.id === id ? { ...assignment, ...data.task } : assignment) } : current);
@@ -66,7 +67,7 @@ export default function PortalTasksContent({ expectedRole }: { expectedRole: Rol
     const proofUrl = (proofUrls[assignment.id] || '').trim();
     setUpdatingId(assignment.id); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/portal/volunteer-proofs', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assignmentId: assignment.id, proofUrl, note: notes[assignment.id] || undefined }) });
+      const response = await portalFetch('/api/portal/volunteer-proofs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assignmentId: assignment.id, proofUrl, note: notes[assignment.id] || undefined }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.task) throw new Error(data.error || 'This proof could not be submitted.');
       setPayload((current) => current ? { ...current, assignments: current.assignments.map((item) => item.id === assignment.id ? { ...item, ...data.task, proof_count: (item.proof_count || 0) + 1 } : item) } : current);

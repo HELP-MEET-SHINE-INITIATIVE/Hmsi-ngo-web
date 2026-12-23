@@ -4,7 +4,17 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from './supabaseAdmin';
 
 const COOKIE_NAME = 'hmsi_portal_session';
+/** Non-secret hint so client code can tell a returning signed-in browser from an anonymous one. */
+export const PORTAL_HINT_COOKIE_NAME = 'hmsi_portal_signed_in';
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+
+/** Supabase or the database could not be reached, or is not configured. Never a wrong-password verdict. */
+export class PortalAuthUnavailableError extends Error {
+  constructor(message = 'Portal sign-in is temporarily unavailable.') {
+    super(message);
+    this.name = 'PortalAuthUnavailableError';
+  }
+}
 const IDENTITY_CACHE_MS = 60_000;
 const IDENTITY_CACHE_LIMIT = 500;
 export type PortalRole = 'worker' | 'volunteer' | 'member';
@@ -27,12 +37,33 @@ function digest(value: string) { return createHash('sha256').update(value.trim()
 export function hashPortalCode(value: string) { return digest(value).toString('hex'); }
 export function getPortalCookieName() { return COOKIE_NAME; }
 
+function readPortalCookie(request: Request): PortalCookie | null {
+  const raw = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`))?.[1];
+  return raw ? decodeCookie(raw) : null;
+}
+
+/**
+ * The browser still holds an unexpired portal cookie with a refresh token, so an expired
+ * access token (Supabase access tokens last about an hour) can be exchanged for a fresh one
+ * through /api/portal/auth/refresh instead of sending the person back to sign in.
+ */
+export function hasRenewablePortalSession(request: Request) {
+  return Boolean(readPortalCookie(request)?.refreshToken);
+}
+
 export function attachPortalSession(response: NextResponse, accessToken: string, refreshToken?: string) {
   if (!cookieSecret()) throw new Error('PORTAL_SESSION_SECRET is not configured on the HMSI server.');
-  response.cookies.set(COOKIE_NAME, encodeCookie({ accessToken, refreshToken, exp: Math.floor(Date.now() / 1000) + MAX_AGE_SECONDS }), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: MAX_AGE_SECONDS, path: '/' });
+  const options = { secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, maxAge: MAX_AGE_SECONDS, path: '/' };
+  response.cookies.set(COOKIE_NAME, encodeCookie({ accessToken, refreshToken, exp: Math.floor(Date.now() / 1000) + MAX_AGE_SECONDS }), { ...options, httpOnly: true });
+  response.cookies.set(PORTAL_HINT_COOKIE_NAME, '1', options);
   return response;
 }
-export function clearPortalSession(response: NextResponse) { response.cookies.set(COOKIE_NAME, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 0, path: '/' }); return response; }
+export function clearPortalSession(response: NextResponse) {
+  const options = { secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, maxAge: 0, path: '/' };
+  response.cookies.set(COOKIE_NAME, '', { ...options, httpOnly: true });
+  response.cookies.set(PORTAL_HINT_COOKIE_NAME, '', options);
+  return response;
+}
 
 async function findIdentity(user: User): Promise<PortalIdentity | null> {
   const admin = getSupabaseAdmin();
@@ -45,7 +76,7 @@ async function findIdentity(user: User): Promise<PortalIdentity | null> {
   const member = await admin.from('hmsi_members').select('id,name,email,status,auth_user_id,profile_photo_path,profile_photo_url').eq('auth_user_id', user.id).eq('email', email).maybeSingle();
   if (member.data && member.data.status === 'active') return { authUserId: user.id, profileId: member.data.id, email, name: member.data.name, role: 'member', publisherRole: null, profilePhotoPath: member.data.profile_photo_path, profilePhotoUrl: member.data.profile_photo_url };
   // A failed lookup is not proof that the person has no access.
-  if (worker.error || volunteer.error || member.error) throw new Error('Portal profile lookup failed.');
+  if (worker.error || volunteer.error || member.error) throw new PortalAuthUnavailableError('Portal profile lookup failed.');
   return null;
 }
 
@@ -69,8 +100,7 @@ function rememberIdentity(key: string, identity: PortalIdentity, accessToken: st
  * cached check expires. Anything that writes must leave it off.
  */
 export async function getPortalIdentity(request: Request, { allowCached = false } = {}): Promise<PortalIdentity | null> {
-  const raw = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`))?.[1];
-  const cookie = raw ? decodeCookie(raw) : null;
+  const cookie = readPortalCookie(request);
   if (!cookie) return null;
   const admin = getSupabaseAdmin();
   if (!admin) return null;
@@ -86,8 +116,10 @@ export async function getPortalIdentity(request: Request, { allowCached = false 
 
 export async function signInPortal(email: string, password: string) {
   const client = getPublicClient();
-  if (!client) throw new Error('Supabase Auth is not configured on the HMSI server.');
+  if (!client) throw new PortalAuthUnavailableError('Supabase Auth is not configured on the HMSI server.');
   const result = await client.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  // A rate limit or an outage is not a wrong password: report it as unavailable, not as a credential failure.
+  if (result.error && (result.error.status === 429 || result.error.status >= 500)) throw new PortalAuthUnavailableError('Supabase Auth is temporarily unavailable.');
   if (result.error || !result.data.session || !result.data.user) throw new Error('Invalid portal credentials.');
   const identity = await findIdentity(result.data.user);
   if (!identity) throw new Error('This account is not approved or has no active HMSI portal access.');
@@ -95,15 +127,14 @@ export async function signInPortal(email: string, password: string) {
 }
 
 export async function refreshPortalSession(request: Request) {
-  const raw = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`))?.[1];
-  const cookie = raw ? decodeCookie(raw) : null;
+  const cookie = readPortalCookie(request);
   if (!cookie?.refreshToken) return null;
   const client = getPublicClient();
-  if (!client) throw new Error('Supabase Auth is not configured on the HMSI server.');
+  if (!client) throw new PortalAuthUnavailableError('Supabase Auth is not configured on the HMSI server.');
   const restored = await client.auth.setSession({ access_token: cookie.accessToken, refresh_token: cookie.refreshToken });
   // Only a definite rejection ends the session. An outage or a rate limit must not sign the user out.
   const status = restored.error?.status;
-  if (restored.error && (!status || status >= 500 || status === 429)) throw new Error('Supabase Auth could not refresh the portal session.');
+  if (restored.error && (!status || status >= 500 || status === 429)) throw new PortalAuthUnavailableError('Supabase Auth could not refresh the portal session.');
   if (restored.error || !restored.data.session || !restored.data.user) return null;
   const identity = await findIdentity(restored.data.user);
   if (!identity) return null;
@@ -116,7 +147,7 @@ export async function resolvePortalEmail(identifier: string) {
   if (normalized.includes('@')) return identifier.trim().toLowerCase();
   if (!/^HMSI-[WVM]-\d{4}-[A-F0-9]{8}$/.test(normalized)) return null;
   const admin = getSupabaseAdmin();
-  if (!admin) throw new Error('Supabase Auth is not configured on the HMSI server.');
+  if (!admin) throw new PortalAuthUnavailableError('Supabase Auth is not configured on the HMSI server.');
   const card = await admin.from('hmsi_id_cards').select('holder_email').eq('member_number', normalized).eq('status', 'active').maybeSingle();
   if (card.error || !card.data?.holder_email) return null;
   return card.data.holder_email.trim().toLowerCase();

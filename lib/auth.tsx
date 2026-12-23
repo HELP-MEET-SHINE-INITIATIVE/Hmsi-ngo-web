@@ -32,7 +32,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     fetch('/api/portal/profile', { credentials: 'include' })
-      .then(async (response) => response.ok ? (await response.json()).profile as User : null)
+      .then(async (response) => {
+        if (response.ok) return (await response.json()).profile as User;
+        // The access token in the portal cookie lasts about an hour, but its refresh token
+        // lasts seven days. Opening a page after the access token expired used to look like
+        // a sign-out until the next half-hourly renewal. If this browser has signed in
+        // before (the non-secret hint cookie the server sets at sign-in), exchange the
+        // refresh token for a fresh session and load the profile again.
+        const hasSignedInBefore = document.cookie.split(';').some((part) => part.trim().startsWith('hmsi_portal_signed_in='));
+        if (!hasSignedInBefore) return null;
+        const renewed = await renewPortalSession<User>().catch(() => null);
+        return renewed?.status === 200 ? renewed.profile : null;
+      })
       .then((profile) => { if (profile) { setUser(profile); sessionStorage.setItem('hmsi_session', JSON.stringify(profile)); } })
       .catch(() => {})
       .finally(() => setIsLoading(false));

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { attachPortalSession, resolvePortalEmail, signInPortal } from '../../../../../lib/portalAuth';
+import { attachPortalSession, PortalAuthUnavailableError, resolvePortalEmail, signInPortal } from '../../../../../lib/portalAuth';
 export const runtime = 'nodejs';
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -15,6 +15,10 @@ export async function POST(request: Request) {
     return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    return NextResponse.json({ error: message.includes('configured') ? 'Portal sign-in is temporarily unavailable.' : 'Invalid portal credentials.' }, { status: message.includes('configured') ? 503 : 401 });
+    // Only a genuine credential or approval failure is a 401. An outage, a rate limit, a
+    // failed profile lookup or missing server configuration must say "try again later",
+    // never "invalid credentials" — otherwise HMSI looks broken to people with correct passwords.
+    const unavailable = error instanceof PortalAuthUnavailableError || message.includes('configured') || message.includes('lookup failed');
+    return NextResponse.json({ error: unavailable ? 'Portal sign-in is temporarily unavailable.' : 'Invalid portal credentials.' }, { status: unavailable ? 503 : 401 });
   }
 }
