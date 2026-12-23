@@ -281,6 +281,7 @@ For a new project, open the Supabase SQL Editor and run every file in this order
 | 51 | [`supabase/security_exception_alert_state_migration.sql`](supabase/security_exception_alert_state_migration.sql) | Security exception alert state |
 | 52 | [`supabase/hmsi_governance_foundation_patch.sql`](supabase/hmsi_governance_foundation_patch.sql) | Governance roles, delegations, and approvals |
 | 53 | [`supabase/people_operations_president_office_patch.sql`](supabase/people_operations_president_office_patch.sql) | People directory and President’s Office |
+| 54 | [`supabase/opportunity_review_audit_patch.sql`](supabase/opportunity_review_audit_patch.sql) | Reviewer names and rejection notes on opportunity applications, opportunity archive fields, and the administrator action log |
 
 [`supabase/hmsi_scoped_roles_rls_migration.sql`](supabase/hmsi_scoped_roles_rls_migration.sql) comes last and is not a routine step. It limits direct database access to the rooms and governance records. As supplied it ends in `ROLLBACK` and changes nothing; follow its [plan](docs/hmsi_scoped_roles_rls_migration_plan_2026-08-27.md) for the approvals needed to apply it. Once it is applied, run it again after any rerun of `schema.sql` or `role_opportunities_community_patch.sql`, because both files replace some of its policies. Each time you apply it, run `community_tables_close_public_access_patch.sql` afterwards to keep the retired community tables closed. The two `*_dry_run.sql` files are review drafts, not setup steps.
 

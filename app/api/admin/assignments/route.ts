@@ -144,8 +144,9 @@ export async function DELETE(request: Request) {
     if (!body || typeof body !== 'object') return error('Invalid JSON request body.');
     const id = String(body.id || '').trim();
     if (!id) return error('Assignment is required.');
-    const deleted = await admin.from('work_assignments').update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: actor, updated_at: new Date().toISOString() }).eq('id', id).eq('is_deleted', false).select('id,is_deleted,deleted_at').single();
+    const deleted = await admin.from('work_assignments').update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: actor, updated_at: new Date().toISOString() }).eq('id', id).eq('is_deleted', false).select('id,is_deleted,deleted_at').maybeSingle();
     if (deleted.error) throw deleted.error;
+    if (!deleted.data) return error('Assignment was not found or was already removed.', 404);
     const audit = await admin.from('work_assignment_events').insert({ assignment_id: id, actor_role: 'admin', actor_key: actor, action: 'deleted' });
     if (audit.error) console.warn('[Admin] Assignment deletion audit event was not recorded.');
     return NextResponse.json({ assignment: deleted.data, message: 'Assignment moved to recovery.' }, { headers: NO_STORE });

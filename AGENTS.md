@@ -27,3 +27,4 @@ Rules for every skill:
 | [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero, responsive styles or homepage anchor links |
 | [terraform-lockfile](skills/terraform-lockfile/SKILL.md) | Terraform CI fails on `-lockfile=readonly`, or provider constraints in `infra/terraform/security-monitoring/` change |
 | [portal-session-restore](skills/portal-session-restore/SKILL.md) | Portal users are sent back to `/login` after about an hour, or correct passwords are reported as invalid |
+| [find-missing-work](skills/find-missing-work/SKILL.md) | A file or change from an earlier session is not in the checkout, or a merged pull request seems to be missing commits |

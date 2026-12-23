@@ -134,10 +134,11 @@ export async function PATCH(request: Request) {
       if (!reviewNote) return failure('Add an administrator note for this review action.');
       const status = action === 'request_revisions' ? 'revisions_requested' : action === 'reject' ? 'rejected' : 'cancelled';
       if (action !== 'cancel' && existing.data.status !== 'submitted') return failure('Only submitted volunteer work can be reviewed.', 409);
+      if (action === 'cancel' && ['completed', 'rejected', 'cancelled'].includes(existing.data.status)) return failure('Completed, rejected, or cancelled volunteer assignments cannot be cancelled.', 409);
       const updated = await admin.from('volunteer_assignments').update({ status, review_note: reviewNote, reviewed_by: actor, reviewed_at: now, updated_at: now }).eq('id', id).select(assignmentSelect).single();
       if (updated.error) throw updated.error;
       await recordEvent(admin, id, actor, action === 'request_revisions' ? 'revisions_requested' : status, reviewNote);
-      return NextResponse.json({ assignment: updated.data });
+      return NextResponse.json({ assignment: updated.data }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const title = safeText(body.title, 200);
     const description = safeText(body.description, 12000);
@@ -167,10 +168,11 @@ export async function DELETE(request: Request) {
     const id = safeText(body.id, 64);
     if (!isUuid(id)) return failure('Assignment selection is required.');
     const now = new Date();
-    const removed = await admin.from('volunteer_assignments').update({ is_deleted: true, deleted_at: now.toISOString(), deleted_by: actor, recovery_until: new Date(now.getTime() + RECOVERY_WINDOW_MS).toISOString(), updated_at: now.toISOString() }).eq('id', id).eq('is_deleted', false).select('id,is_deleted,recovery_until').single();
+    const removed = await admin.from('volunteer_assignments').update({ is_deleted: true, deleted_at: now.toISOString(), deleted_by: actor, recovery_until: new Date(now.getTime() + RECOVERY_WINDOW_MS).toISOString(), updated_at: now.toISOString() }).eq('id', id).eq('is_deleted', false).select('id,is_deleted,recovery_until').maybeSingle();
     if (removed.error) throw removed.error;
+    if (!removed.data) return failure('Volunteer assignment was not found or was already removed.', 404);
     await recordEvent(admin, id, actor, 'deleted');
-    return NextResponse.json({ assignment: removed.data, message: 'Volunteer assignment moved to 30-day recovery.' });
+    return NextResponse.json({ assignment: removed.data, message: 'Volunteer assignment moved to 30-day recovery.' }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (cause) {
     console.error('[Admin] Failed to remove volunteer assignment:', cause instanceof Error ? cause.message : 'unknown');
     return failure('Volunteer assignment could not be moved to recovery.', 503);
