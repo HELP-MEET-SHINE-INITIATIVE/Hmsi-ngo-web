@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../../lib/adminSession';
+import { archiveRejectedBeforeDelete, recordAdminAction } from '../../../../../lib/adminAudit';
 import { getSupabaseAdmin } from '../../../../../lib/supabaseAdmin';
 import { createOnboardingInvitation } from '../../../../../lib/onboarding';
 import { sendHmsiNotification, workerWelcomeTemplate } from '../../../../../lib/hmsiNotifications';
@@ -42,18 +43,26 @@ export async function PATCH(
 
     const canManagePublisherRole = publisherRole !== undefined && application.applicant_role === 'volunteer' && (status === 'approved' || application.status === 'approved') && (accessStatus === 'active' || application.account_status === 'active');
     if (publisherRole !== undefined && !canManagePublisherRole) return NextResponse.json({ error: 'Publisher pathways can be assigned only to approved active volunteer accounts.' }, { status: 409, headers: NO_STORE });
+    if (!accessStatus && publisherRole === undefined && ALLOWED_STATUSES.has(status) && status !== 'pending' && application.status !== 'pending') {
+      return NextResponse.json({ error: 'This application has already been reviewed.' }, { status: 409, headers: NO_STORE });
+    }
     const updateValues: Record<string, unknown> = {};
     if (accessStatus) updateValues.account_status = accessStatus;
     if (ALLOWED_STATUSES.has(status)) { updateValues.status = status; updateValues.reviewed_at = new Date().toISOString(); }
     if (publisherRole !== undefined) updateValues.publisher_role = publisherRole;
-    const { data, error } = await admin
+    let query = admin
       .from('volunteer_applications')
       .update(updateValues)
-      .eq('id', id)
+      .eq('id', id);
+    if (!accessStatus && publisherRole === undefined && (status === 'approved' || status === 'rejected')) {
+      query = query.eq('status', 'pending');
+    }
+    const { data, error } = await query
       .select('id,status,account_status,applicant_role,publisher_role')
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+    if (!data) return NextResponse.json({ error: 'This application has already been reviewed.' }, { status: 409, headers: NO_STORE });
 
     let workerId: string | null = null;
     if (!accessStatus && status === 'approved' && application.applicant_role === 'worker') {
@@ -96,9 +105,79 @@ export async function PATCH(
       onboarding = { emailSent, onboardingUrl, error: emailError || undefined };
     }
 
+    const adminEmail = getAdminEmailFromCookie(request.headers.get('cookie')) || 'admin';
+    if (status === 'approved' || status === 'rejected') {
+      await recordAdminAction(admin, {
+        actorEmail: adminEmail,
+        entityType: 'volunteer_application',
+        entityId: id,
+        action: status === 'approved' ? 'approved' : 'rejected',
+        previousStatus: application.status,
+        nextStatus: status,
+        metadata: { role: application.applicant_role, workerCreated: Boolean(workerId) },
+      });
+    }
+
     return NextResponse.json({ volunteer: data, workerCreated: Boolean(workerId), onboarding }, { headers: NO_STORE });
   } catch (error) {
     console.error('[Admin] Failed to update volunteer application:', error);
     return NextResponse.json({ error: 'We could not update this application.' }, { status: 500, headers: NO_STORE });
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const adminEmail = getAdminEmailFromCookie(request.headers.get('cookie'));
+  if (!adminEmail) {
+    return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401, headers: NO_STORE });
+  }
+  if (!hasSameOrigin(request)) {
+    return NextResponse.json({ error: 'Cross-site volunteer deletion is not allowed.' }, { status: 403, headers: NO_STORE });
+  }
+  const admin = getSupabaseAdmin();
+  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503, headers: NO_STORE });
+
+  try {
+    const { id } = await params;
+    const { data: existing, error: lookupError } = await admin
+      .from('volunteer_applications')
+      .select('id,name,email,phone,interest,applicant_role,status,reviewed_at,created_at')
+      .eq('id', id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!existing) return NextResponse.json({ error: 'This application was not found.' }, { status: 404, headers: NO_STORE });
+    if (existing.status === 'approved') {
+      return NextResponse.json({ error: 'Approved accounts cannot be deleted here. Use the 30-day recovery removal tool instead.' }, { status: 409, headers: NO_STORE });
+    }
+    await archiveRejectedBeforeDelete(admin, 'volunteer_applications', existing);
+    const { data: deleted, error: deleteError } = await admin
+      .from('volunteer_applications')
+      .delete()
+      .eq('id', id)
+      .neq('status', 'approved')
+      .select('id')
+      .maybeSingle();
+    if (deleteError) throw deleteError;
+    if (!deleted) return NextResponse.json({ error: 'Application could not be deleted or was already approved.' }, { status: 409, headers: NO_STORE });
+    await recordAdminAction(admin, {
+      actorEmail: adminEmail,
+      entityType: 'volunteer_application',
+      entityId: id,
+      action: 'deleted',
+      previousStatus: existing.status,
+      metadata: {
+        role: existing.applicant_role,
+        archivedForRetention: existing.status === 'rejected',
+      },
+    });
+    return NextResponse.json(
+      { deleted: true, id: deleted.id, archived: existing.status === 'rejected' },
+      { headers: NO_STORE },
+    );
+  } catch (error) {
+    console.error('[Admin] Failed to delete volunteer application:', error);
+    return NextResponse.json({ error: 'We could not delete this application.' }, { status: 500, headers: NO_STORE });
   }
 }

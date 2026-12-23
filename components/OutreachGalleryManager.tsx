@@ -16,7 +16,7 @@ export default function OutreachGalleryManager({ storyId }: { storyId: string })
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/admin/gallery?storyId=${encodeURIComponent(storyId)}`, { cache: 'no-store' });
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Unable to load gallery.');
     setImages(result.images || []);
   }, [storyId]);
@@ -25,7 +25,7 @@ export default function OutreachGalleryManager({ storyId }: { storyId: string })
 
   const patchImage = async (image: GalleryImage, nextCaption: string, nextSortOrder: number) => {
     const response = await fetch('/api/admin/gallery', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageId: image.id, caption: nextCaption, sortOrder: nextSortOrder }) });
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Unable to save gallery image.');
   };
 
@@ -35,7 +35,7 @@ export default function OutreachGalleryManager({ storyId }: { storyId: string })
     setBusy(true); setError(''); setNotice('');
     try {
       const form = new FormData(); form.set('storyId', storyId); form.set('caption', caption); form.set('image', file);
-      const response = await fetch('/api/admin/gallery', { method: 'POST', body: form }); const result = await response.json();
+      const response = await fetch('/api/admin/gallery', { method: 'POST', body: form }); const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Unable to upload gallery image.');
       setFile(null); setCaption(''); await load(); setNotice('Gallery image added.');
     } catch (uploadError) { setError(uploadError instanceof Error ? uploadError.message : 'Unable to upload gallery image.'); } finally { setBusy(false); }
@@ -63,7 +63,7 @@ export default function OutreachGalleryManager({ storyId }: { storyId: string })
     if (!window.confirm('Delete this photo from Outreach Gallery?')) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/admin/gallery', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageId: image.id }) }); const result = await response.json();
+      const response = await fetch('/api/admin/gallery', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageId: image.id }) }); const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Unable to delete gallery image.');
       await load(); setNotice(result.message || 'Gallery photo deleted.');
     } catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete gallery image.'); } finally { setBusy(false); }
