@@ -7,6 +7,7 @@ import PromotedSharePanel from "../../../components/PromotedSharePanel";
 import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
+import type { Fundraiser } from "../../../lib/fundraisers";
 import { formatHmsiAmount, type HmsiPaymentCurrency } from "../../../lib/paystackCurrencies";
 import {
   ChevronLeft,
@@ -48,12 +49,12 @@ declare global {
   }
 }
 
-export default function FundraiserContent() {
+export default function FundraiserContent({ initialFundraiser }: { initialFundraiser?: Fundraiser }) {
   const params = useParams();
   const id = params.id as string;
   
-  const [fundraiser, setFundraiser] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [fundraiser, setFundraiser] = useState<any>(initialFundraiser || null);
+  const [isLoading, setIsLoading] = useState(!initialFundraiser);
   const [donorName, setDonorName] = useState("");
   const [donorEmail, setDonorEmail] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -80,7 +81,6 @@ export default function FundraiserContent() {
         if (isMounted) setIsLoading(false);
       }
     };
-    setIsLoading(true);
     loadFundraiser();
     const refreshTimer = window.setInterval(loadFundraiser, 30 * 1000);
     return () => {
@@ -213,7 +213,7 @@ export default function FundraiserContent() {
           {/* Left: Content */}
           <section className="space-y-10">
             <div className="relative h-[500px] rounded-[40px] overflow-hidden shadow-xl">
-              <Image src={fundraiser.image} alt={fundraiser.title} fill sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover" />
+              <Image src={fundraiser.image} alt={fundraiser.title} fill preload sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover" />
               <div className="absolute top-6 left-6">
                 <span className="px-4 py-2 rounded-full bg-white/90 backdrop-blur-md text-xs font-black uppercase tracking-widest text-[#1e5b49]">
                   {displayCategory(fundraiser.category)}
@@ -224,8 +224,8 @@ export default function FundraiserContent() {
             <div className="space-y-6">
               <h1 className="wrap-anywhere text-4xl md:text-5xl font-black tracking-tight leading-tight">{fundraiser.title}</h1>
               <div className="flex flex-wrap items-center gap-6 text-sm font-bold text-[#66716a] uppercase tracking-widest">
-                <span className="flex items-center gap-2"><Calendar size={18} className="text-[#e1ad45]" /> {new Date(fundraiser.createdAt).toLocaleDateString()}</span>
-                <span className="flex items-center gap-2"><Users size={18} className="text-[#e1ad45]" /> {Number(fundraiser.donorCount || 0).toLocaleString()} Donor{fundraiser.donorCount === 1 ? '' : 's'}</span>
+                <span className="flex items-center gap-2"><Calendar size={18} className="text-[#e1ad45]" /> {new Date(fundraiser.createdAt).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' })}</span>
+                <span className="flex items-center gap-2"><Users size={18} className="text-[#e1ad45]" /> {Number(fundraiser.donorCount || 0).toLocaleString('en-NG')} Donor{fundraiser.donorCount === 1 ? '' : 's'}</span>
                 <span className="flex items-center gap-2"><ShieldCheck size={18} className="text-[#e1ad45]" /> Verified Request</span>
               </div>
               <div className="prose prose-lg max-w-none text-[#17221e] leading-relaxed">
@@ -242,8 +242,8 @@ export default function FundraiserContent() {
                 <div className="mb-8">
                   <div className="flex justify-between items-end mb-4">
                     <div>
-                      <p className="text-3xl font-black text-[#17221e]">₦{fundraiser.raisedAmount.toLocaleString()}</p>
-                      <p className="text-xs font-bold text-[#66716a] uppercase tracking-widest mt-1">Raised of ₦{fundraiser.targetAmount.toLocaleString()}</p>
+                      <p className="text-3xl font-black text-[#17221e]">₦{fundraiser.raisedAmount.toLocaleString('en-NG')}</p>
+                      <p className="text-xs font-bold text-[#66716a] uppercase tracking-widest mt-1">Raised of ₦{fundraiser.targetAmount.toLocaleString('en-NG')}</p>
                     </div>
                     <p className="text-xl font-black text-[#1e5b49]">{progress}%</p>
                   </div>

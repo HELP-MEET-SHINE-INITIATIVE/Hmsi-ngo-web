@@ -1,51 +1,51 @@
 import type { MetadataRoute } from 'next';
 import { getFundraisers } from '../lib/fundraisers';
+import { getPublishedNews, getPublishedStories, orUndefined } from '../lib/publicContent';
+import { SITE_URL } from '../lib/seo';
 
 export const dynamic = 'force-dynamic';
 
+// Pages anyone can use without signing in. Leave out pages that are "noindex" in next.config.mjs.
+const PUBLIC_PAGES = [
+  '',
+  '/about',
+  '/contact',
+  '/donate',
+  '/fundraise',
+  '/impact',
+  '/news',
+  '/stories',
+  '/volunteer',
+  '/opportunities',
+  '/worker-apply',
+  '/member-apply',
+  '/get-help',
+  '/school',
+  '/school/enroll',
+  '/fundraising-growth',
+  '/partnerships',
+  '/transparency',
+  '/safeguarding',
+  '/certificates/verify',
+  '/school/certificates/verify',
+  '/instagram',
+  '/privacy',
+  '/cookies',
+  '/terms',
+];
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = 'https://www.hmsi.org.ng';
-  const staticPages = [
-    '',
-    '/about',
-    '/contact',
-    '/donate',
-    '/fundraise',
-    '/impact',
-    '/news',
-    '/volunteer',
-    '/fundraising-growth',
-    '/instagram',
-    '/opportunities',
-    '/get-help',
-    '/projects',
-    '/stories',
-    '/partnerships',
-    '/transparency',
-    '/safeguarding',
-    '/privacy',
-    '/cookies',
-    '/terms',
-  ].map((route) => ({
-    url: `${baseUrl}${route}`,
-    lastModified: new Date(),
-    changeFrequency: 'daily' as const,
-    priority: route === '' ? 1 : ['/donate', '/fundraise', '/impact', '/news', '/stories', '/volunteer', '/fundraising-growth', '/instagram', '/opportunities', '/partnerships', '/transparency', '/safeguarding', '/privacy', '/cookies'].includes(route) ? 0.9 : 0.7,
-  }));
+  const [fundraisers, stories, news] = await Promise.all([
+    orUndefined(getFundraisers()),
+    orUndefined(getPublishedStories(1000)),
+    orUndefined(getPublishedNews(1000)),
+  ]);
 
-  let fundraisers = [] as Awaited<ReturnType<typeof getFundraisers>>;
-  try {
-    fundraisers = await getFundraisers();
-  } catch (error) {
-    console.error('[Sitemap] Failed to load Supabase fundraisers:', error);
-  }
-
-  const fundraiserPages = fundraisers.map((fundraiser) => ({
-    url: `${baseUrl}/fundraise/${fundraiser.id}`,
-    lastModified: new Date(fundraiser.createdAt),
-    changeFrequency: 'weekly' as const,
-    priority: 0.7,
-  }));
-
-  return [...staticPages, ...fundraiserPages];
+  return [
+    // No lastModified here: Google ignores the field across the site when the dates are not real.
+    ...PUBLIC_PAGES.map((path) => ({ url: `${SITE_URL}${path}` })),
+    ...(fundraisers || []).map((fundraiser) => ({ url: `${SITE_URL}/fundraise/${fundraiser.id}`, lastModified: new Date(fundraiser.createdAt) })),
+    ...(stories || []).map((story) => ({ url: `${SITE_URL}/stories/${story.id}`, lastModified: new Date(story.updated_at || story.published_at || story.created_at) })),
+    ...(news || []).map((article) => ({ url: `${SITE_URL}/news/${article.id}`, lastModified: new Date(article.updated_at || article.published_at || article.created_at) })),
+  ];
 }

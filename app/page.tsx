@@ -90,14 +90,12 @@ const storyCards = [
 ];
 
 function ImpactCounter({ target, suffix = "" }: { target: number; suffix?: string }) {
-  const [value, setValue] = useState(0);
+  // Start at the real figure so the page's own HTML, which search engines read, does not say 0.
+  const [value, setValue] = useState(target);
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      setValue(target);
-      return;
-    }
+    if (prefersReducedMotion) return;
 
     let current = 0;
     const step = Math.max(1, Math.ceil(target / 36));
@@ -112,7 +110,7 @@ function ImpactCounter({ target, suffix = "" }: { target: number; suffix?: strin
 
   return (
     <span>
-      {value.toLocaleString()}
+      {target < 10000 ? value : value.toLocaleString('en-NG')}
       {suffix}
     </span>
   );

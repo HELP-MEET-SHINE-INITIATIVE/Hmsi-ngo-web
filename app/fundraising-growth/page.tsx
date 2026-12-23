@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import FundraisingGrowthHub from '../../components/FundraisingGrowthHub';
 import Footer from '../../components/Footer';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Fundraising Growth and Campaign Volunteers | HMSI',
+export const metadata: Metadata = pageMetadata({
+  title: 'Fundraising Growth and Campaign Volunteers',
   description: 'Help HMSI reach more donors through approved community fundraising, campaign planning, partnerships, and volunteer outreach.',
-  alternates: { canonical: 'https://www.hmsi.org.ng/fundraising-growth' },
-};
+  path: '/fundraising-growth',
+});
 
 const campaignIdeas = [
   ['Monthly giving circle', 'Invite a small group of recurring donors to support HMSI’s approved programme work. Use a clear monthly goal and share a short, verified update after each reporting period.'],

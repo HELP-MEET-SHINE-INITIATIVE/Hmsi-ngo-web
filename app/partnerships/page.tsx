@@ -3,17 +3,13 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Handshake, Target } from 'lucide-react';
 import Footer from '../../components/Footer';
 import PartnerEcosystem from '../../components/PartnerEcosystem';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Partner with HMSI | Capability & Institutional Partnerships',
-  description: 'Explore Help Meet Shine Initiative capability, focus areas, public partner and network connections, impact, compliance information, and partnership opportunities.',
-  openGraph: {
-    title: 'Partner with Help Meet Shine Initiative',
-    description: 'Contact HMSI about humanitarian assistance, food security, education, livelihoods, WASH, civic-society learning, and community-development activities in Nigeria.',
-    url: 'https://www.hmsi.org.ng/partnerships',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/partnerships' },
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'Partner with a Nigerian NGO: Capability & Focus Areas',
+  description: 'Partner with Help Meet Shine Initiative: focus areas, compliance information, impact, and public partner and network connections in Nigeria.',
+  path: '/partnerships',
+});
 
 const focusAreas = [
   ['Food security & zero hunger', 'Direct relief, agricultural support, and nutrition initiatives aligned with SDG 2.'],

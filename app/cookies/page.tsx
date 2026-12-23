@@ -2,17 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Settings2, ShieldCheck } from 'lucide-react';
 import Footer from '../../components/Footer';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Cookie Policy | HMSI',
+export const metadata: Metadata = pageMetadata({
+  title: 'Cookie Policy',
   description: 'Learn how HMSI uses cookies and similar technologies to operate, secure, and improve its website.',
-  openGraph: {
-    title: 'HMSI Cookie Policy',
-    description: 'Information about necessary cookies, optional technologies, privacy choices, and third-party services at HMSI.',
-    url: 'https://www.hmsi.org.ng/cookies',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/cookies' },
-};
+  path: '/cookies',
+});
 
 const categories = [
   ['Strictly necessary', 'Security, authentication, privacy-preference storage, core site operation, and a payment flow that a visitor actively requests. These technologies may operate because the site or requested service cannot function without them.', <ShieldCheck key="necessary" size={21} />],

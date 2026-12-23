@@ -2,17 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, FileCheck2, ShieldCheck } from 'lucide-react';
 import Footer from '../../components/Footer';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Transparency & Accountability | HMSI',
+export const metadata: Metadata = pageMetadata({
+  title: 'Transparency & Accountability',
   description: 'Review Help Meet Shine Initiative legal registration, governance, accountability, safeguarding, privacy, and complaints information.',
-  openGraph: {
-    title: 'HMSI Transparency & Accountability',
-    description: 'Legal, governance, safeguarding, privacy, and accountability information for Help Meet Shine Initiative.',
-    url: 'https://www.hmsi.org.ng/transparency',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/transparency' },
-};
+  path: '/transparency',
+});
 
 const commitments = [
   { title: 'Safeguarding information', text: 'HMSI states that staff and volunteers are expected to follow applicable Nigerian safeguarding and child-protection requirements and report suspected abuse, neglect, or exploitation through the appropriate channel. The current public commitment is available on the Safeguarding page.', icon: ShieldCheck },

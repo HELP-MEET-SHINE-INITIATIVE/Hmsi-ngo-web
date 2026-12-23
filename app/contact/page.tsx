@@ -1,16 +1,12 @@
 import type { Metadata } from 'next';
 import ContactForm from './ContactForm';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Partner with an NGO in Nigeria | Contact HMSI',
+export const metadata: Metadata = pageMetadata({
+  title: 'Contact an NGO in Benin City, Nigeria',
   description: 'Contact Help Meet Shine Initiative (HMSI) for NGO partnerships, support, volunteering, and general enquiries across Nigeria and Africa.',
-  openGraph: {
-    title: 'Partner with an NGO in Nigeria | Contact HMSI',
-    description: 'Contact HMSI for NGO partnerships, support, volunteering, and general enquiries across Nigeria and Africa.',
-    url: 'https://www.hmsi.org.ng/contact',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/contact' },
-};
+  path: '/contact',
+});
 
 export default function ContactPage() {
   return <ContactForm />;

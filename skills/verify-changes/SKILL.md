@@ -21,13 +21,13 @@ git diff --check
 
 ## Baseline
 
-Measured on 2026-12-23 with the role-room change on top of `ca7b439`, with Node 22.22.3.
+Measured on 2026-12-23 with the SEO change on top of `ac4b57e`, with Node 22.22.3.
 
 | Command | Result |
 | --- | --- |
 | `npm run lint` | 0 errors, 8 warnings |
 | `npm test` | 192 passed, 0 failed, 2 skipped (Semgrep not installed) |
-| `npm run test:vitest` | 77 passed |
+| `npm run test:vitest` | 108 passed |
 | `npm audit --omit=dev --audit-level=high` | 0 vulnerabilities |
 | `npm run build` | Succeeded with no `.env.local` |
 

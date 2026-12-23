@@ -3,19 +3,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Footer from '../../components/Footer';
 import AwardRecognition from '../../components/AwardRecognition';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Our Story & Mission | About HMSI',
-  description: 'Learn about Help Meet Shine Initiative (HMSI), its stated activities, governance, public registration information, and 2020 Entrepreneurship Support NGO of the Year – West Africa recognition.',
-  openGraph: {
-    title: 'Our Story & Mission | HMSI',
-    description: 'Public information about Help Meet Shine Initiative (HMSI), including its stated activities, governance, location in Nigeria, and 2020 Entrepreneurship Support NGO of the Year – West Africa recognition.',
-    url: 'https://www.hmsi.org.ng/about',
-  },
-  alternates: {
-    canonical: 'https://www.hmsi.org.ng/about',
-  },
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'About Us: Our Story & Mission',
+  description: 'Learn about Help Meet Shine Initiative (HMSI), a registered nonprofit in Benin City, Nigeria: its mission, activities, governance, and recognition.',
+  path: '/about',
+});
 
 export default function AboutPage() {
   const breadcrumbSchema = {
@@ -40,9 +34,10 @@ export default function AboutPage() {
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'NGO',
+    '@id': 'https://www.hmsi.org.ng/#organization',
     'name': 'Help Meet Shine Initiative',
     'legalName': 'The Incorporated Trustees of HELP-MEET SHINE INITIATIVE',
-    'url': 'https://www.hmsi.org.ng/about',
+    'url': 'https://www.hmsi.org.ng',
     'logo': 'https://www.hmsi.org.ng/logo.png',
     'description': 'HMSI describes its activities as humanitarian assistance, education, empowerment, livelihoods, and community development in Nigeria and Africa.',
     'foundingDate': '2019-02-21',
@@ -58,7 +53,7 @@ export default function AboutPage() {
       '@type': 'PostalAddress',
       'addressLocality': 'Benin City',
       'addressRegion': 'Edo State',
-      'addressCountry': 'Nigeria',
+      'addressCountry': 'NG',
     },
   };
 

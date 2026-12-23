@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 export default async function OutreachDetail({
   params,
 }: {
@@ -8,6 +9,8 @@ export default async function OutreachDetail({
   // Await params for Next.js 15 compatibility
   const resolvedParams = await params;
   const outreachId = resolvedParams.id;
+  // Only outreach-1.png to outreach-10.png exist.
+  if (!/^([1-9]|10)$/.test(outreachId)) notFound();
   return (
     <div className="bg-white min-h-screen text-slate-900 font-sans antialiased pb-20">
       {/* IMMERSIVE HERO SECTION */}
