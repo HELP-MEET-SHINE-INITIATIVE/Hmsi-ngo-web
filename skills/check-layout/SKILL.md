@@ -42,6 +42,7 @@ Script these separately with Playwright:
 
 ## Watch out for
 
+- A script that signs in or submits forms must drop `--disable-web-security` from `chromium.args` and use `http://localhost:3100`. With that flag the browser sends no `Origin` header, and some API routes then answer 403. They also reject a `127.0.0.1` origin.
 - Never hide sideways overflow with `overflow-x: clip` or `hidden` on `html`, `body` or the header. Content that does not fit then cannot be reached at all. Fix the element that is too wide.
 - Keep 320px in the sizes. Some headings only overflow below 360px.
 - Text from the database needs `wrap-anywhere` where it is printed, or a long link sticks out. Search for every place that prints the field, including cards that receive it as a prop.
