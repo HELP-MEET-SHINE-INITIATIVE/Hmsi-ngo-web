@@ -59,6 +59,7 @@ function makeDb(tables: Record<string, Row[]>) {
     };
     query.not = originalNot;
     query.upsert = (row: Row) => {
+      if (db.broken.has(name)) return Promise.resolve({ data: null, error: { message: `${name} is unavailable`, code: '42P01' } });
       const table = (tables[name] ||= []);
       table.push({ ...row });
       return Promise.resolve({ data: row, error: null });
@@ -169,6 +170,41 @@ describe('Opportunity applications approve/reject/delete', () => {
     expect(String(sentEmails[0].text)).toContain('Youth Mentorship');
   });
 
+  it('archives the full record, and deletes nothing when the archive copy cannot be saved', async () => {
+    const db = makeDb({
+      opportunity_applications: [
+        { id: 'app-3', opportunity_id: 'opp-1', applicant_name: 'Ngozi', applicant_email: 'ngozi@example.com', applicant_role: 'volunteer', status: 'rejected', rejection_reason: 'Role filled.' },
+      ],
+      volunteer_applications: [
+        { id: 'vol-3', name: 'Tunde', email: 'tunde@example.com', applicant_role: 'volunteer', status: 'rejected', account_status: 'active', message: 'I can help at weekends.' },
+      ],
+    });
+    db.broken.add('archived_applications');
+    mockAdmin = db.client;
+    const opportunityRoute = await import('../app/api/admin/opportunity-applications/[id]/route');
+    const volunteerRoute = await import('../app/api/admin/volunteers/[id]/route');
+    const deleteBoth = () => Promise.all([
+      opportunityRoute.DELETE(req(`${ORIGIN}/api/admin/opportunity-applications/app-3`, { method: 'DELETE' }), { params: Promise.resolve({ id: 'app-3' }) }),
+      volunteerRoute.DELETE(req(`${ORIGIN}/api/admin/volunteers/vol-3`, { method: 'DELETE' }), { params: Promise.resolve({ id: 'vol-3' }) }),
+    ]);
+
+    for (const res of await deleteBoth()) {
+      expect(res.status).toBe(503);
+      expect((await res.json()).error).toContain('nothing was deleted');
+    }
+    expect(db.tables.opportunity_applications).toHaveLength(1);
+    expect(db.tables.volunteer_applications).toHaveLength(1);
+    expect(db.tables.admin_action_events ?? []).toHaveLength(0);
+
+    db.broken.delete('archived_applications');
+    for (const res of await deleteBoth()) expect(res.status).toBe(200);
+    expect(db.tables.opportunity_applications).toHaveLength(0);
+    expect(db.tables.volunteer_applications).toHaveLength(0);
+    const snapshots = Object.fromEntries(db.tables.archived_applications.map((row) => [row.source_id, row.snapshot]));
+    expect(snapshots['app-3'].rejection_reason).toBe('Role filled.');
+    expect(snapshots['vol-3'].message).toBe('I can help at weekends.');
+  });
+
   it('soft-deletes gallery DB row before removing storage object', async () => {
     const db = makeDb({
       outreach_gallery_images: [
@@ -267,6 +303,8 @@ describe('Volunteers, fundraisers, sponsorships, and assignments guards', () => 
       sponsorship_requests: [
         { id: 'sp-1', status: 'paid' },
         { id: 'sp-2', status: 'rejected' },
+        { id: 'sp-3', status: 'expired', payment_reference: 'ref-sp-3', paid_at: '2026-11-01T09:00:00Z' },
+        { id: 'sp-4', status: 'expired', payment_reference: null, paid_at: null },
       ],
     });
     mockAdmin = db.client;
@@ -283,6 +321,13 @@ describe('Volunteers, fundraisers, sponsorships, and assignments guards', () => 
 
     const delPaid = await DELETE(req(`${ORIGIN}/api/admin/sponsorships`, { method: 'DELETE', body: JSON.stringify({ id: 'sp-1' }) }));
     expect(delPaid.status).toBe(409);
+
+    const delExpiredPaid = await DELETE(req(`${ORIGIN}/api/admin/sponsorships`, { method: 'DELETE', body: JSON.stringify({ id: 'sp-3' }) }));
+    expect(delExpiredPaid.status).toBe(409);
+    expect(db.tables.sponsorship_requests.some((row) => row.id === 'sp-3')).toBe(true);
+
+    const delExpiredUnpaid = await DELETE(req(`${ORIGIN}/api/admin/sponsorships`, { method: 'DELETE', body: JSON.stringify({ id: 'sp-4' }) }));
+    expect(delExpiredUnpaid.status).toBe(200);
 
     const delRejected = await DELETE(req(`${ORIGIN}/api/admin/sponsorships`, { method: 'DELETE', body: JSON.stringify({ id: 'sp-2' }) }));
     expect(delRejected.status).toBe(200);

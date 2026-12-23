@@ -154,7 +154,7 @@ export async function DELETE(
     const { id } = await params;
     const { data: existing, error: lookupError } = await admin
       .from('opportunity_applications')
-      .select('id,opportunity_id,applicant_name,applicant_email,applicant_phone,applicant_role,status,reviewed_at,created_at')
+      .select('*')
       .eq('id', id)
       .maybeSingle();
     if (lookupError) throw lookupError;
@@ -165,7 +165,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Approved applications are retained for audit history and cannot be deleted here.' }, { status: 409, headers: NO_STORE });
     }
 
-    await archiveRejectedBeforeDelete(admin, 'opportunity_applications', existing);
+    if (!await archiveRejectedBeforeDelete(admin, 'opportunity_applications', existing)) {
+      return NextResponse.json({ error: 'The 30-day archive copy could not be saved, so nothing was deleted. Please try again.' }, { status: 503, headers: NO_STORE });
+    }
 
     const { data: deleted, error: deleteError } = await admin
       .from('opportunity_applications')

@@ -54,12 +54,13 @@ export async function recordAdminAction(
   }
 }
 
+/** Returns false when a rejected record has no saved archive copy, in which case it must not be deleted. */
 export async function archiveRejectedBeforeDelete(
   admin: SupabaseClient,
   sourceTable: 'opportunity_applications' | 'volunteer_applications',
   record: Record<string, unknown> & { id: string; status?: string },
-) {
-  if (record.status !== 'rejected') return;
+): Promise<boolean> {
+  if (record.status !== 'rejected') return true;
   try {
     const now = new Date();
     const { error } = await admin.from('archived_applications').upsert(
@@ -73,10 +74,10 @@ export async function archiveRejectedBeforeDelete(
       },
       { onConflict: 'source_table,source_id' },
     );
-    if (error && error.code !== '42P01') {
-      console.warn('[Admin retention] Rejected archive snapshot failed:', error.code || 'unknown');
-    }
+    if (!error) return true;
+    console.error('[Admin retention] Rejected archive snapshot failed:', error.code || 'unknown');
   } catch {
-    console.warn('[Admin retention] Rejected archive snapshot threw.');
+    console.error('[Admin retention] Rejected archive snapshot threw.');
   }
+  return false;
 }

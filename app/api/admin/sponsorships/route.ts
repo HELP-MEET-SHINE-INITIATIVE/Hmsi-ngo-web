@@ -90,10 +90,10 @@ export async function DELETE(request: Request) {
   const body = await request.json().catch(() => null);
   const id = body && typeof body === 'object' && typeof (body as { id?: unknown }).id === 'string' ? (body as { id: string }).id.trim() : '';
   if (!id) return NextResponse.json({ error: 'A sponsorship id is required.' }, { status: 400, headers: NO_STORE });
-  const existing = await admin.from('sponsorship_requests').select('id,status').eq('id', id).maybeSingle();
+  const existing = await admin.from('sponsorship_requests').select('id,status,payment_reference,paid_at').eq('id', id).maybeSingle();
   if (existing.error) return NextResponse.json({ error: 'Sponsorship request could not be loaded.' }, { status: 503, headers: NO_STORE });
   if (!existing.data) return NextResponse.json({ error: 'Sponsorship request not found.' }, { status: 404, headers: NO_STORE });
-  if (PROTECTED_DELETE_STATUSES.has(existing.data.status)) {
+  if (PROTECTED_DELETE_STATUSES.has(existing.data.status) || existing.data.payment_reference || existing.data.paid_at) {
     return NextResponse.json({ error: 'Paid or active sponsorships cannot be deleted for financial audit safety.' }, { status: 409, headers: NO_STORE });
   }
   const deleted = await admin

@@ -143,7 +143,7 @@ export async function DELETE(
     const { id } = await params;
     const { data: existing, error: lookupError } = await admin
       .from('volunteer_applications')
-      .select('id,name,email,phone,interest,applicant_role,status,reviewed_at,created_at')
+      .select('*')
       .eq('id', id)
       .maybeSingle();
     if (lookupError) throw lookupError;
@@ -151,7 +151,9 @@ export async function DELETE(
     if (existing.status === 'approved') {
       return NextResponse.json({ error: 'Approved accounts cannot be deleted here. Use the 30-day recovery removal tool instead.' }, { status: 409, headers: NO_STORE });
     }
-    await archiveRejectedBeforeDelete(admin, 'volunteer_applications', existing);
+    if (!await archiveRejectedBeforeDelete(admin, 'volunteer_applications', existing)) {
+      return NextResponse.json({ error: 'The 30-day archive copy could not be saved, so nothing was deleted. Please try again.' }, { status: 503, headers: NO_STORE });
+    }
     const { data: deleted, error: deleteError } = await admin
       .from('volunteer_applications')
       .delete()
