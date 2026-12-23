@@ -7,6 +7,8 @@ export const runtime = 'nodejs';
 const MAX_TITLE = 160;
 const MAX_EXCERPT = 320;
 const MAX_BODY = 6000;
+const PUBLIC_COLUMNS = 'id,title,excerpt,body,category,image_url,author_name,author_role,status,approved_at,published_at,created_at,updated_at';
+const EDITOR_COLUMNS: string = `${PUBLIC_COLUMNS},author_email,rejection_reason,approved_by`;
 
 function cleanText(value: unknown, maxLength: number) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -31,7 +33,8 @@ export async function GET(request: Request) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ stories: [], setupRequired: true });
 
-  const viewer = await getViewer(request, admin);
+  // Public pages ask for scope=public so a signed-in administrator sees the same list as everyone else.
+  const viewer = new URL(request.url).searchParams.get('scope') === 'public' ? null : await getViewer(request, admin);
   const storyId = new URL(request.url).searchParams.get('id')?.trim() || '';
   const excludedStoryId = new URL(request.url).searchParams.get('exclude')?.trim() || '';
   const category = cleanText(new URL(request.url).searchParams.get('category'), 80);
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
   const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 20) : 20;
   let query = admin
     .from('featured_story_drafts')
-    .select('id,title,excerpt,body,category,image_url,author_name,author_email,author_role,status,rejection_reason,approved_by,approved_at,published_at,created_at,updated_at');
+    .select(viewer ? EDITOR_COLUMNS : PUBLIC_COLUMNS);
 
   if (!viewer) {
     query = query.in('status', ['published', 'approved']).order('published_at', { ascending: false }).order('created_at', { ascending: false });
@@ -59,7 +62,7 @@ export async function GET(request: Request) {
     console.error('[Stories] Failed to load stories:', error.message);
     return NextResponse.json({ error: 'Stories are temporarily unavailable.' }, { status: 503 });
   }
-  const stories = data || [];
+  const stories = (data || []) as unknown as Array<{ id: string }>;
   if (!viewer && stories.length) {
     const storyIds = stories.map((story) => story.id);
     const { data: galleryRows, error: galleryError } = await admin.from('outreach_gallery_images').select('id,story_id,image_url,caption,sort_order').in('story_id', storyIds).eq('is_deleted', false).order('sort_order').order('created_at');

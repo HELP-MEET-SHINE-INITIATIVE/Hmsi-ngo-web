@@ -25,5 +25,6 @@ Rules for every skill:
 | --- | --- |
 | [verify-changes](skills/verify-changes/SKILL.md) | Installing, testing or building the site, or before opening a pull request |
 | [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero, responsive styles or homepage anchor links |
+| [seo-metadata](skills/seo-metadata/SKILL.md) | Adding a public page, or changing titles, share previews, noindex, the sitemap, robots or 404s |
 | [terraform-lockfile](skills/terraform-lockfile/SKILL.md) | Terraform CI fails on `-lockfile=readonly`, or provider constraints in `infra/terraform/security-monitoring/` change |
 | [portal-session-restore](skills/portal-session-restore/SKILL.md) | Portal users are sent back to `/login` after about an hour, or correct passwords are reported as invalid |

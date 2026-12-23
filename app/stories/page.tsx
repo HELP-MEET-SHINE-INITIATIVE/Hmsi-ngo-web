@@ -1,29 +1,23 @@
 import type { Metadata } from 'next';
 import FieldStoriesArchive from '../../components/FieldStoriesArchive';
+import JsonLd from '../../components/JsonLd';
+import { getPublishedStories, orUndefined } from '../../lib/publicContent';
+import { breadcrumbSchema, pageMetadata } from '../../lib/seo';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'HMSI Field Stories | Community Impact Across Nigeria',
+export const metadata: Metadata = pageMetadata({
+  title: 'Field Stories: Community Impact Across Nigeria',
   description: 'Read approved field stories from Help Meet Shine Initiative teams, volunteers, and community partners across Nigeria and Africa.',
-  keywords: ['HMSI field stories', 'NGO stories Nigeria', 'community impact stories', 'Help Meet Shine Initiative'],
-  openGraph: {
-    type: 'website',
-    title: 'HMSI Field Stories | Stories That Move Us',
-    description: 'Explore approved field stories from HMSI teams, volunteers, and community partners.',
-    url: 'https://www.hmsi.org.ng/stories',
-    siteName: 'Help Meet Shine Initiative',
-    images: [{ url: 'https://www.hmsi.org.ng/images/outreach-10.png', alt: 'HMSI volunteers working with a community' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'HMSI Field Stories | Stories That Move Us',
-    description: 'Explore approved field stories from HMSI teams, volunteers, and community partners.',
-    images: ['https://www.hmsi.org.ng/images/outreach-10.png'],
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/stories' },
-};
+  path: '/stories',
+});
 
-export default function StoriesPage() {
-  return <FieldStoriesArchive />;
+export default async function StoriesPage() {
+  const stories = await orUndefined(getPublishedStories());
+  return (
+    <>
+      <JsonLd data={breadcrumbSchema({ name: 'Field Stories', path: '/stories' })} />
+      <FieldStoriesArchive initialStories={stories} />
+    </>
+  );
 }

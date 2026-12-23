@@ -2,17 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, HeartHandshake, ShieldCheck } from 'lucide-react';
 import Footer from '../../components/Footer';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Safeguarding & Protection | HMSI',
+export const metadata: Metadata = pageMetadata({
+  title: 'Safeguarding & Protection',
   description: 'Review Help Meet Shine Initiative safeguarding, child-protection, dignity, consent, and concern-reporting expectations.',
-  openGraph: {
-    title: 'HMSI Safeguarding & Protection',
-    description: 'Safeguarding and protection information for people, communities, volunteers, workers, partners, and donors engaging with HMSI.',
-    url: 'https://www.hmsi.org.ng/safeguarding',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/safeguarding' },
-};
+  path: '/safeguarding',
+});
 
 const standards = [
   ['Do no harm', 'Programme decisions, public communications, fundraising, data collection, and partnerships should identify and reduce risks to people, communities, and the environment.'],

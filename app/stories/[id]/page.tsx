@@ -1,56 +1,40 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import FeaturedStoryContent from '../../../components/FeaturedStoryContent';
-import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
+import JsonLd from '../../../components/JsonLd';
+import { getPublishedStory, getRelatedStories, orUndefined } from '../../../lib/publicContent';
+import { articleSchema, breadcrumbSchema, pageMetadata, shareImageUrl, summarize } from '../../../lib/seo';
+
+type Props = { params: Promise<{ id: string }> };
 
 export const dynamic = 'force-dynamic';
 
-function absoluteImageUrl(image: string | null) {
-  if (!image) return 'https://www.hmsi.org.ng/logo.png';
-  return image.startsWith('http') ? image : `https://www.hmsi.org.ng${image}`;
-}
-
-async function loadPublishedStory(id: string) {
-  const admin = getSupabaseAdmin();
-  if (!admin) return null;
-  const { data, error } = await admin.from('featured_story_drafts').select('id,title,excerpt,image_url,author_name,status,published_at,created_at').eq('id', id).in('status', ['published', 'approved']).maybeSingle();
-  if (error) {
-    console.warn('[StoryPage] Story metadata unavailable:', error.message);
-    return null;
-  }
-  return data;
-}
-
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = (await params).id;
-  const story = await loadPublishedStory(id);
-  if (!story) return { title: 'HMSI Field Story', description: 'Read an approved field story from Help Meet Shine Initiative communities.' };
+  const story = await orUndefined(getPublishedStory(id));
+  if (!story) return { title: 'Field Story' };
 
-  const title = `${story.title} | HMSI Field Story`;
-  const description = story.excerpt || 'Read an approved field story from Help Meet Shine Initiative communities.';
-  const url = `https://www.hmsi.org.ng/stories/${id}`;
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: 'article',
-      title,
-      description,
-      url,
-      siteName: 'Help Meet Shine Initiative',
-      images: [{ url: absoluteImageUrl(story.image_url), alt: story.title }],
-      publishedTime: story.published_at || story.created_at,
-      authors: [story.author_name || 'Help Meet Shine Initiative'],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [absoluteImageUrl(story.image_url)],
-    },
-  };
+  return pageMetadata({
+    title: story.title,
+    description: summarize(story.excerpt || story.body),
+    path: `/stories/${id}`,
+    image: story.image_url ? { url: shareImageUrl(story.image_url), alt: story.title } : undefined,
+    article: { publishedTime: story.published_at || story.created_at, modifiedTime: story.updated_at || undefined, author: story.author_name },
+  });
 }
 
-export default function FeaturedStoryPage() {
-  return <FeaturedStoryContent />;
+export default async function FeaturedStoryPage({ params }: Props) {
+  const id = (await params).id;
+  const story = await orUndefined(getPublishedStory(id));
+  if (story === null) notFound();
+  if (!story) return <FeaturedStoryContent />;
+
+  const related = await orUndefined(getRelatedStories(story));
+  return (
+    <>
+      <JsonLd data={breadcrumbSchema({ name: 'Field Stories', path: '/stories' }, { name: story.title, path: `/stories/${id}` })} />
+      <JsonLd data={articleSchema({ type: 'Article', title: story.title, description: story.excerpt || story.body, path: `/stories/${id}`, image: story.image_url, author: story.author_name, publishedAt: story.published_at || story.created_at, updatedAt: story.updated_at })} />
+      <FeaturedStoryContent key={id} initialStory={story} initialRelated={related} />
+    </>
+  );
 }

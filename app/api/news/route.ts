@@ -4,6 +4,9 @@ import { getNewsletterViewer, getNewsletterViewerPayload } from '../../../lib/ne
 
 export const runtime = 'nodejs';
 
+const PUBLIC_COLUMNS = 'id,headline,summary,body,body_format,category,image_url,author_name,author_role,status,approved_at,published_at,source_name,source_url,source_urls,source_published_at,verification_status,verified_source_count,reviewed_at,created_at,updated_at';
+const EDITOR_COLUMNS: string = `${PUBLIC_COLUMNS},author_email,rejection_reason,approved_by,verification_notes,research_task_id`;
+
 function cleanText(value: unknown, maxLength: number) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
@@ -25,10 +28,11 @@ export async function GET(request: Request) {
   const requestedId = cleanText(url.searchParams.get('id'), 80);
   const requestedLimit = Number(url.searchParams.get('limit'));
   const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : null;
-  const viewer = await getViewer(request, admin);
+  // Public pages ask for scope=public so a signed-in administrator sees the same list as everyone else.
+  const viewer = url.searchParams.get('scope') === 'public' ? null : await getViewer(request, admin);
   let query = admin
     .from('news_articles')
-    .select('id,headline,summary,body,body_format,category,image_url,author_name,author_email,author_role,status,rejection_reason,approved_by,approved_at,published_at,source_name,source_url,source_urls,source_published_at,verification_status,verification_notes,verified_source_count,research_task_id,reviewed_at,created_at,updated_at')
+    .select(viewer ? EDITOR_COLUMNS : PUBLIC_COLUMNS)
     .order('published_at', { ascending: false, nullsFirst: false });
 
   if (requestedId) {

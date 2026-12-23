@@ -4,15 +4,16 @@ import Navbar from '../components/Navbar';
 import GoogleTagManager from '../components/GoogleTagManager';
 import PageViewTracker from '../components/PageViewTracker';
 import AdSenseGate from '../components/AdSenseGate';
+import { DEFAULT_SHARE_IMAGE, SITE_URL } from '../lib/seo';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.hmsi.org.ng'),
+  metadataBase: new URL(SITE_URL),
   title: {
-    template: '%s | Help Meet Shine Initiative (HMSI)',
-    default: 'Help Meet Shine Initiative (HMSI) | Nigeria nonprofit organization',
+    template: '%s | HMSI',
+    default: 'Help Meet Shine Initiative (HMSI) | NGO in Benin City, Nigeria',
   },
-  description: 'Help Meet Shine Initiative (HMSI) is a Nigerian nonprofit organization based in Benin City, Edo State, working in humanitarian assistance, education, livelihoods, and community development. HMSI also shares its 2020 Entrepreneurship Support NGO of the Year – West Africa recognition.',
+  description: 'Help Meet Shine Initiative (HMSI) is a Nigerian nonprofit organization based in Benin City, Edo State, working in humanitarian aid, education, and livelihoods.',
   keywords: ['Help Meet Shine Initiative', 'HMSI Nigeria', 'Nigerian nonprofit organization', 'humanitarian organization Benin City', 'community development Nigeria'],
   authors: [{ name: 'HMSI' }],
   creator: 'HMSI',
@@ -21,16 +22,9 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Help Meet Shine Initiative (HMSI) | Nigerian nonprofit organization',
     description: 'Public information about Help Meet Shine Initiative, its stated activities, governance, 2020 Entrepreneurship Support NGO of the Year – West Africa recognition, and ways to contact or support the organization.',
-    url: 'https://www.hmsi.org.ng',
+    url: './',
     siteName: 'Help Meet Shine Initiative',
-    images: [
-      {
-        url: '/opengraph-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Help Meet Shine Initiative (HMSI) logo',
-      },
-    ],
+    images: [DEFAULT_SHARE_IMAGE],
     locale: 'en_NG',
     type: 'website',
   },
@@ -38,25 +32,21 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Help Meet Shine Initiative (HMSI) | About the organization',
     description: 'Learn about Help Meet Shine Initiative, its stated program areas in Nigeria, its 2020 Entrepreneurship Support NGO of the Year – West Africa recognition, and public contact information.',
-    images: ['/opengraph-image.png'],
+    images: [DEFAULT_SHARE_IMAGE.url],
   },
   icons: {
     icon: '/favicon.ico',
     apple: '/apple-touch-icon.png',
   },
+  // './' means "this page's own address". A fixed address here would tell Google that every page
+  // without its own canonical is a copy of the homepage.
   alternates: {
-    canonical: 'https://www.hmsi.org.ng',
+    canonical: './',
   },
   robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
+    'max-video-preview': -1,
+    'max-image-preview': 'large',
+    'max-snippet': -1,
   },
 };
 
@@ -68,6 +58,7 @@ export default function RootLayout({
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'NGO',
+    '@id': 'https://www.hmsi.org.ng/#organization',
     'name': 'Help Meet Shine Initiative',
     'legalName': 'The Incorporated Trustees of HELP-MEET SHINE INITIATIVE',
     'alternateName': 'HMSI',
@@ -115,12 +106,9 @@ export default function RootLayout({
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     'name': 'Help Meet Shine Initiative',
+    'alternateName': 'HMSI',
     'url': 'https://www.hmsi.org.ng',
-    'potentialAction': {
-      '@type': 'SearchAction',
-      'target': 'https://www.hmsi.org.ng/fundraise?q={search_term_string}',
-      'query-input': 'required name=search_term_string',
-    },
+    'publisher': { '@id': 'https://www.hmsi.org.ng/#organization' },
   };
 
   return (

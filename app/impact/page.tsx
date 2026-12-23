@@ -3,22 +3,18 @@ import Link from 'next/link';
 import { ArrowRight, BadgeCheck, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
 import Footer from '../../components/Footer';
 import FundraiserCard from '../../components/FundraiserCard';
+import JsonLd from '../../components/JsonLd';
 import { getFundraisers, getNewestFundraisers, getTopRaisedFundraisers } from '../../lib/fundraisers';
 import { getPublicImpactMetrics } from '../../lib/publicImpact';
+import { pageMetadata } from '../../lib/seo';
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: 'Approved Fundraisers and New Causes | HMSI',
-  description: 'Browse approved HMSI fundraisers ordered by recorded progress and recently published support requests.',
-  keywords: ['HMSI fundraisers', 'approved causes Nigeria', 'HMSI support requests', 'fundraising progress Nigeria'],
-  openGraph: {
-    title: 'Approved Fundraisers and New Causes | HMSI',
-    description: 'Review approved causes by recorded fundraising progress and the newest published requests on HMSI.',
-    url: 'https://www.hmsi.org.ng/impact',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/impact' },
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'Approved Fundraisers and New Causes',
+  description: 'See approved Help Meet Shine Initiative fundraisers in Nigeria, how much each has raised, and the newest causes you can support.',
+  path: '/impact',
+});
 
 export default async function ImpactPage() {
   let fundraisers = [] as Awaited<ReturnType<typeof getFundraisers>>;
@@ -41,7 +37,7 @@ export default async function ImpactPage() {
 
   return (
     <div className="min-h-screen bg-[#f6f4ef] text-[#17221e]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'HMSI approved impact fundraisers', itemListElement: itemList }) }} />
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'HMSI approved impact fundraisers', itemListElement: itemList }} />
       <main>
         <section className="bg-[#17221e] px-6 py-20 text-white sm:py-28">
           <div className="mx-auto max-w-7xl">

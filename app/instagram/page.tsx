@@ -2,18 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight, HeartHandshake, Camera, LifeBuoy, Megaphone, ShieldCheck, UsersRound } from 'lucide-react';
 import Footer from '../../components/Footer';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'HMSI on Instagram | Donate, Volunteer & Support Communities',
+export const metadata: Metadata = pageMetadata({
+  title: 'Instagram: Donate, Volunteer & Support Communities',
   description: 'Find clear ways to support Help Meet Shine Initiative through approved causes, volunteering, community support, and responsible fundraising.',
-  alternates: { canonical: 'https://www.hmsi.org.ng/instagram' },
-  openGraph: {
-    title: 'Help Meet Shine Initiative | Start with HMSI on Instagram',
-    description: 'Support approved HMSI causes, volunteer, request help, or join responsible fundraising outreach.',
-    url: 'https://www.hmsi.org.ng/instagram',
-    type: 'website',
-  },
-};
+  path: '/instagram',
+});
 
 const actions = [
   {

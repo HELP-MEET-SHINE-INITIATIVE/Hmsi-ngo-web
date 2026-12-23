@@ -20,14 +20,14 @@ test('public story query serves only approved or published records and supports 
 
 test('story detail loads its own record, prioritizes category-related stories, renders dates, and records aggregate click events', async () => {
   const detail = await read('components/FeaturedStoryContent.tsx');
-  for (const token of ['const id = params.id as string', 'fetch(`/api/stories?id=${encodeURIComponent(id)}`', 'category=${encodeURIComponent(currentStory.category)}', 'fetch(`/api/stories?exclude=${encodeURIComponent(id)}&limit=20`', 'story.gallery_images', 'toLocaleDateString(\'en-NG\')', 'trackStoryClick(href)']) assert.ok(detail.includes(token), `Expected dynamic detail behavior ${token}.`);
+  for (const token of ['const id = params.id as string', 'fetch(`/api/stories?id=${encodeURIComponent(id)}`', 'category=${encodeURIComponent(currentStory.category)}', 'fetch(`/api/stories?exclude=${encodeURIComponent(id)}&limit=20`', 'story.gallery_images', 'toLocaleDateString(\'en-NG\'', 'trackStoryClick(href)']) assert.ok(detail.includes(token), `Expected dynamic detail behavior ${token}.`);
 });
 
 test('updates aliases preserve exact record routing and gallery CRUD remains administrator-only and storage-scoped', async () => {
   const alias = await read('app/updates/[id]/page.tsx');
   const galleryApi = await read('app/api/admin/gallery/route.ts');
   const migration = await read('supabase/outreach_gallery_patch.sql');
-  assert.ok(alias.includes('redirect(`/stories/${encodeURIComponent(id)}`)'), 'Expected /updates record alias to preserve the story identifier.');
+  assert.ok(alias.includes('permanentRedirect(`/stories/${encodeURIComponent(id)}`)'), 'Expected /updates record alias to preserve the story identifier.');
   for (const token of ["viewer.role !== 'admin'", 'outreach-gallery/${storyId}/', 'startsWith(`outreach-gallery/${image.story_id}/`)', 'is_deleted: true', 'storage_delete_failed']) assert.ok(galleryApi.includes(token), `Expected guarded gallery behavior ${token}.`);
   for (const token of ['create table if not exists public.outreach_gallery_images', 'create table if not exists public.outreach_gallery_events', 'enable row level security', 'sort_order integer']) assert.ok(migration.includes(token), `Expected gallery migration control ${token}.`);
 });

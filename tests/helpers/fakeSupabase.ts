@@ -15,6 +15,7 @@ export function fakeSupabase(tables: Record<string, Row[]>, users: Record<string
     let single = false;
     let sort: [string, boolean] | null = null;
     let limit = Infinity;
+    let columns: string[] | null = null;
     const run = () => {
       if (broken.has(name)) return { data: null, error: { message: `${name} is unavailable`, code: '42P01' } };
       let found: Row[];
@@ -35,15 +36,17 @@ export function fakeSupabase(tables: Record<string, Row[]>, users: Record<string
         const [column, ascending] = sort;
         found = [...found].sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1));
       }
-      const data = found.slice(0, limit).map((row) => ({ ...row }));
+      const data = found.slice(0, limit).map((row) => (columns ? Object.fromEntries(Object.entries(row).filter(([key]) => columns!.includes(key))) : { ...row }));
       return { data: single ? data[0] || null : data, error: null };
     };
     const query: any = {
-      select: () => query,
+      // Returns only the named columns, like the real client. '*' and joined tables return everything.
+      select: (names?: string) => ((columns = names && !/[*(]/.test(names) ? names.split(',').map((name) => name.trim()) : null), query),
       insert: (row: Row) => ((action = { insert: row }), query),
       update: (row: Row) => ((action = { update: row }), query),
       delete: () => ((action = { remove: true }), query),
       eq: (column: string, value: unknown) => (filters.push((row) => row[column] === value), query),
+      in: (column: string, values: unknown[]) => (filters.push((row) => values.includes(row[column])), query),
       neq: (column: string, value: unknown) => (filters.push((row) => row[column] != null && row[column] !== value), query),
       gte: (column: string, value: string) => (filters.push((row) => row[column] >= value), query),
       ilike: (column: string, pattern: string) => {

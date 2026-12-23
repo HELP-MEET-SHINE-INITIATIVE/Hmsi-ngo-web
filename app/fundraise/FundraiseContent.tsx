@@ -42,23 +42,28 @@ function displayCategory(category: string) {
   return category.toLowerCase() === 'community' ? 'Community Support' : category;
 }
 
-export default function FundraiseContent() {
-  const [fundraisers, setFundraisers] = useState<Fundraiser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+export default function FundraiseContent({ initialFundraisers }: { initialFundraisers?: Fundraiser[] }) {
+  const [fundraisers, setFundraisers] = useState<Fundraiser[]>(initialFundraisers || []);
+  const [isLoading, setIsLoading] = useState(!initialFundraisers);
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
+    let hasList = Boolean(initialFundraisers);
     const loadFundraisers = async () => {
       try {
         const response = await fetch('/api/fundraisers', { cache: 'no-store' });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Fundraisers are temporarily unavailable.');
-        if (isMounted) setFundraisers(result.fundraisers || []);
+        if (!isMounted) return;
+        setFundraisers(result.fundraisers || []);
+        setError('');
+        hasList = true;
       } catch (loadError) {
-        if (isMounted) setError(loadError instanceof Error ? loadError.message : 'Fundraisers are temporarily unavailable.');
+        // A failed refresh keeps the list that is already on screen.
+        if (isMounted && !hasList) setError(loadError instanceof Error ? loadError.message : 'Fundraisers are temporarily unavailable.');
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -69,7 +74,7 @@ export default function FundraiseContent() {
       isMounted = false;
       window.clearInterval(refreshTimer);
     };
-  }, []);
+  }, [initialFundraisers]);
 
   const filteredFundraisers = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -140,12 +145,12 @@ export default function FundraiseContent() {
                     <p className="wrap-anywhere mb-8 line-clamp-2 text-sm leading-relaxed text-[#66716a]">{fundraiser.description}</p>
                     <div className="space-y-4">
                       <div className="flex items-end justify-between">
-                        <div><p className="text-lg font-black text-[#17221e]">₦{fundraiser.raisedAmount.toLocaleString()}</p><p className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">Raised of ₦{fundraiser.targetAmount.toLocaleString()}</p></div>
+                        <div><p className="text-lg font-black text-[#17221e]">₦{fundraiser.raisedAmount.toLocaleString('en-NG')}</p><p className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">Raised of ₦{fundraiser.targetAmount.toLocaleString('en-NG')}</p></div>
                         <p className="text-sm font-black text-[#1e5b49]">{progress}%</p>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-[#f6f4ef]"><div className="h-full rounded-full bg-[#1e5b49] transition-all duration-1000" style={{ width: `${progress}%` }} /></div>
                     </div>
-                    <div className="mt-8 flex items-center justify-between border-t border-[#f6f4ef] pt-6"><span className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">{fundraiser.donorCount.toLocaleString()} donor{fundraiser.donorCount === 1 ? '' : 's'}</span><span className="flex items-center gap-1 text-xs font-black uppercase tracking-widest text-[#1e5b49]">Donate Now <ArrowRight size={14} /></span></div>
+                    <div className="mt-8 flex items-center justify-between border-t border-[#f6f4ef] pt-6"><span className="text-[10px] font-bold uppercase tracking-widest text-[#66716a]">{fundraiser.donorCount.toLocaleString('en-NG')} donor{fundraiser.donorCount === 1 ? '' : 's'}</span><span className="flex items-center gap-1 text-xs font-black uppercase tracking-widest text-[#1e5b49]">Donate Now <ArrowRight size={14} /></span></div>
                   </div>
                 </Link>
               );

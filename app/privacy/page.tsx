@@ -2,17 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import Footer from '../../components/Footer';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Privacy Notice | HMSI',
+export const metadata: Metadata = pageMetadata({
+  title: 'Privacy Notice',
   description: 'Review how Help Meet Shine Initiative handles contact, support-request, volunteer, worker, donation, and website information.',
-  openGraph: {
-    title: 'HMSI Privacy Notice',
-    description: 'Information about privacy, data use, rights, safeguarding, and contact routes at Help Meet Shine Initiative.',
-    url: 'https://www.hmsi.org.ng/privacy',
-  },
-  alternates: { canonical: 'https://www.hmsi.org.ng/privacy' },
-};
+  path: '/privacy',
+});
 
 const principles = [
   ['Collect what is needed', 'HMSI should request only information reasonably needed to respond to support requests, process donations, manage participation, operate the website, or meet accountability obligations.'],
