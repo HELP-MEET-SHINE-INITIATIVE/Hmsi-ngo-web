@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { NextResponse } from 'next/server';
 
 const COOKIE_NAME = 'hmsi_member_session';
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -23,12 +24,12 @@ export function getMemberSessionFromCookie(cookieHeader: string | null): MemberS
     return parsed;
   } catch { return null; }
 }
-export function attachMemberSession(response: Response | import('next/server').NextResponse, holderId: string, holderRole: MemberSession['holderRole'], email: string) {
+export function attachMemberSession(response: Response | NextResponse, holderId: string, holderRole: MemberSession['holderRole'], email: string) {
   if (!secret() || !('cookies' in response)) return response;
-  (response as import('next/server').NextResponse).cookies.set(COOKIE_NAME, createMemberSession(holderId, holderRole, email), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: MAX_AGE_SECONDS, path: '/' });
+  (response as NextResponse).cookies.set(COOKIE_NAME, createMemberSession(holderId, holderRole, email), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: MAX_AGE_SECONDS, path: '/' });
   return response;
 }
-export function clearMemberSession(response: import('next/server').NextResponse) {
+export function clearMemberSession(response: NextResponse) {
   response.cookies.set(COOKIE_NAME, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 0, path: '/' });
   return response;
 }

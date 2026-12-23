@@ -41,9 +41,9 @@ export default function HomepageFieldStoryFeed() {
         </div>
         <div className="flex flex-col py-2 pr-2">
           <span className="text-[9px] font-black uppercase tracking-widest text-[#b56b3b]">{story.category}</span>
-          <h4 className="mt-2 text-sm font-black leading-tight group-hover:text-[#1e5b49]">{story.title}</h4>
+          <h4 className="wrap-anywhere mt-2 text-sm font-black leading-tight group-hover:text-[#1e5b49]">{story.title}</h4>
           <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-[#66716a]"><Calendar size={11} /> {new Date(story.published_at || story.created_at).toLocaleDateString('en-NG')}</p>
-          <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[#66716a]">{story.excerpt}</p>
+          <p className="wrap-anywhere mt-2 line-clamp-2 text-[11px] leading-relaxed text-[#66716a]">{story.excerpt}</p>
         </div>
       </Link>;
     })}

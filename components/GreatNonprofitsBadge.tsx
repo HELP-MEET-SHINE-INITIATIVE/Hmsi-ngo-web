@@ -31,7 +31,7 @@ export default function GreatNonprofitsBadge() {
           href={GREAT_NONPROFITS_PROFILE}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center rounded-full border border-white/25 px-3 py-2 text-xs font-bold text-white/85 underline-offset-4 transition hover:border-[#e1ad45] hover:text-white hover:underline focus:outline-none focus:ring-2 focus:ring-[#e1ad45]"
+          className="inline-flex items-center rounded-full border border-white/25 px-3 py-2 text-xs lg:max-xl:text-[11px] font-bold text-white/85 underline-offset-4 transition hover:border-[#e1ad45] hover:text-white hover:underline focus:outline-none focus:ring-2 focus:ring-[#e1ad45]"
         >
           View HMSI on GreatNonprofits
         </a>

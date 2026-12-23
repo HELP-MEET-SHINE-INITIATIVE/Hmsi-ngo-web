@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+@theme {
+  /* The full header menu starts just above 1024px. At 1024px and below it collapses into the drawer. */
+  --breakpoint-desktop: 64.0625rem;
+}
+
+/* Laptop screens with little height, such as 1280x720: used to keep the hero buttons in view. */
+@custom-variant short-desktop (@media (min-width: 64rem) and (max-height: 50rem));
