@@ -132,6 +132,14 @@ const WORKSPACE_LINK_GROUPS: Array<{ title: string; links: WorkspaceLink[] }> = 
     ],
   },
   {
+    title: 'Role rooms · admin access',
+    links: [
+      { href: '/volunteer-room', label: 'Volunteer Room', group: 'Role rooms · admin access' },
+      { href: '/worker-room', label: 'Worker Room', group: 'Role rooms · admin access' },
+      { href: '/member-room', label: 'Member Room', group: 'Role rooms · admin access' },
+    ],
+  },
+  {
     title: 'Editorial & finance',
     links: [
       { href: '/admin/donations', label: 'Donations Ledger', group: 'Editorial & finance' },

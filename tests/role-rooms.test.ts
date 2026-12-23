@@ -10,6 +10,7 @@ import { POST as refresh } from '../app/api/portal/auth/refresh/route';
 import { POST as reportMessage } from '../app/api/portal/rooms/[role]/reports/route';
 import { GET as readRoom, POST as postRoom } from '../app/api/portal/rooms/[role]/route';
 import { createAdminSession } from '../lib/adminSession';
+import { ADMIN_ROOM_ACCESS_HEADER, ADMIN_ROOM_ACCESS_VALUE } from '../lib/roomAccess';
 
 let db: ReturnType<typeof fakeSupabase>;
 let ada: string;
@@ -22,7 +23,11 @@ const send = (cookie: string, url: string, body?: unknown, method = 'POST', head
 const post = (token: string, content: string, role = 'volunteer') => postRoom(send(portalCookie(token), `/api/portal/rooms/${role}`, { content }), context(role));
 const read = (token: string, role = 'volunteer') => readRoom(send(portalCookie(token), `/api/portal/rooms/${role}`, undefined, 'GET'), context(role));
 const report = (token: string, messageId: string, role = 'volunteer', reason = 'Abusive') => reportMessage(send(portalCookie(token), `/api/portal/rooms/${role}/reports`, { messageId, reason }), context(role));
-const adminPatch = (body: unknown, headers = {}) => moderate(send(`hmsi_admin_session=${createAdminSession('admin@x.test')}`, '/api/admin/moderation', body, 'PATCH', headers));
+const adminCookie = () => `hmsi_admin_session=${createAdminSession('admin@x.test')}`;
+const adminPatch = (body: unknown, headers = {}) => moderate(send(adminCookie(), '/api/admin/moderation', body, 'PATCH', headers));
+const adminRoomHeaders = { [ADMIN_ROOM_ACCESS_HEADER]: ADMIN_ROOM_ACCESS_VALUE };
+const adminRead = (role = 'volunteer') => readRoom(send(adminCookie(), `/api/portal/rooms/${role}`, undefined, 'GET', adminRoomHeaders), context(role));
+const adminPost = (role: string, content: string) => postRoom(send(adminCookie(), `/api/portal/rooms/${role}`, { content }, 'POST', adminRoomHeaders), context(role));
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const message = (id: string, extra = {}) => ({ id, room_role: 'volunteer', author_auth_user_id: 'auth-ada', author_name: 'Ada', content: `Message ${id}`, created_at: minutesAgo(5), ...extra });
 
@@ -80,6 +85,32 @@ describe('room access', () => {
     expect((await read(ada, 'worker')).status).toBe(403);
     expect((await post(ada, 'Hi', 'worker')).status).toBe(403);
     expect((await read(ada, 'board')).status).toBe(404);
+  });
+
+  it('allows a validated administrator to read and post in every role room as HMSI Admin', async () => {
+    for (const role of ['volunteer', 'worker', 'member']) {
+      expect((await adminRead(role)).status).toBe(200);
+      expect((await adminPost(role, `Administrator update for ${role}`)).status).toBe(201);
+    }
+    expect(db.tables.role_room_messages).toHaveLength(3);
+    expect(db.tables.role_room_messages.map((row) => row.room_role).sort()).toEqual(['member', 'volunteer', 'worker']);
+    expect(db.tables.role_room_messages.every((row) => row.author_name === 'HMSI Admin' && row.author_auth_user_id === '00000000-0000-0000-0000-000000000000')).toBe(true);
+  });
+
+  it('does not accept a forged administrator session', async () => {
+    const response = await readRoom(send('hmsi_admin_session=forged', '/api/portal/rooms/worker', undefined, 'GET'), context('worker'));
+    expect(response.status).toBe(401);
+  });
+
+  it('does not fall back to a portal identity for an expired admin room session', async () => {
+    const cookie = `hmsi_admin_session=forged; ${portalCookie(ada)}`;
+    const readResponse = await readRoom(send(cookie, '/api/portal/rooms/volunteer', undefined, 'GET', adminRoomHeaders), context('volunteer'));
+    expect(readResponse.status).toBe(401);
+    const postResponse = await postRoom(send(cookie, '/api/portal/rooms/volunteer', { content: 'Must not be posted as a portal user' }, 'POST', adminRoomHeaders), context('volunteer'));
+    expect(postResponse.status).toBe(401);
+    expect(db.tables.role_room_messages).toHaveLength(0);
+    // An ordinary portal request without the admin-room marker keeps its exact role check.
+    expect((await read(ada)).status).toBe(200);
   });
 
   it('reuses a sign-in check for polling, for at most a minute', async () => {
@@ -151,6 +182,12 @@ describe('reports and moderation', () => {
     expect((await report(wale, 'm1')).status).toBe(403);
     expect((await report(wale, 'm1', 'worker')).status).toBe(404);
     expect((await report(ada, 'm1', 'volunteer', 'x')).status).toBe(400);
+  });
+
+  it('uses moderation rather than user reports for administrators', async () => {
+    const response = await reportMessage(send(adminCookie(), '/api/portal/rooms/volunteer/reports', { messageId: 'm1', reason: 'Admin review' }), context('volunteer'));
+    expect(response.status).toBe(403);
+    expect(db.tables.role_room_message_reports).toHaveLength(0);
   });
 
   it('only lets an administrator on this site moderate', async () => {

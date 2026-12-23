@@ -10,6 +10,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ rol
   const { role } = await params;
   const access = await authorizeRoleRoom(request, role);
   if ('error' in access) return access.error;
+  if (access.isAdmin) return error('Administrators moderate room messages from the admin dashboard.', 403);
   const body = await request.json().catch(() => ({}));
   const messageId = typeof body.messageId === 'string' ? body.messageId.trim() : '';
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
