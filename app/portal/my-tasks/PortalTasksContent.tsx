@@ -18,7 +18,7 @@ const roleConfig: Record<Role, { title: string; eyebrow: string; intro: string; 
 };
 
 function statusLabel(status: string) { return status.replaceAll('_', ' '); }
-function formatDue(value: string | null) { if (!value) return 'No due date set'; const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Due date unavailable' : `Due ${date.toLocaleString('en-NG')}`; }
+function formatDue(value: string | null) { if (!value) return 'No due date set'; const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Due date unavailable' : `Due ${date.toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' })} WAT`; }
 
 export default function PortalTasksContent({ expectedRole }: { expectedRole: Role }) {
   const router = useRouter();

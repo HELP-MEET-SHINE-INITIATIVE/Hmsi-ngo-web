@@ -7,6 +7,7 @@ import { hasSameOrigin } from '../../../../../lib/editorialAdmin';
 import { blockApprovedContact, syncApprovedContact } from '../../../../../lib/approvedContacts';
 
 export const runtime = 'nodejs';
+const NO_STORE = { 'Cache-Control': 'no-store' };
 const ALLOWED_STATUSES = new Set(['pending', 'approved', 'rejected']);
 const PUBLISHER_ROLES = new Set(['community_publisher', 'humanitarian_activist', 'independent_field_reporter']);
 
@@ -15,20 +16,21 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!getAdminEmailFromCookie(request.headers.get('cookie'))) {
-    return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+    return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401, headers: NO_STORE });
   }
-  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site volunteer updates are not allowed.' }, { status: 403 });
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: 'Cross-site volunteer updates are not allowed.' }, { status: 403, headers: NO_STORE });
 
   const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
+  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503, headers: NO_STORE });
 
   try {
     const { id } = await params;
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400, headers: NO_STORE });
     const accessStatus = body.accessStatus === 'banned' || body.accessStatus === 'active' ? body.accessStatus : null;
     const status = String(body.status || '').toLowerCase();
     const publisherRole = body.publisherRole === null || body.publisherRole === '' ? null : PUBLISHER_ROLES.has(body.publisherRole) ? body.publisherRole : undefined;
-    if (!accessStatus && !ALLOWED_STATUSES.has(status) && publisherRole === undefined) return NextResponse.json({ error: 'Invalid volunteer update.' }, { status: 400 });
+    if (!accessStatus && !ALLOWED_STATUSES.has(status) && publisherRole === undefined) return NextResponse.json({ error: 'Invalid volunteer update.' }, { status: 400, headers: NO_STORE });
 
     const { data: application, error: applicationError } = await admin
       .from('volunteer_applications')
@@ -36,10 +38,10 @@ export async function PATCH(
       .eq('id', id)
       .maybeSingle();
     if (applicationError) throw applicationError;
-    if (!application) return NextResponse.json({ error: 'This application was not found.' }, { status: 404 });
+    if (!application) return NextResponse.json({ error: 'This application was not found.' }, { status: 404, headers: NO_STORE });
 
     const canManagePublisherRole = publisherRole !== undefined && application.applicant_role === 'volunteer' && (status === 'approved' || application.status === 'approved') && (accessStatus === 'active' || application.account_status === 'active');
-    if (publisherRole !== undefined && !canManagePublisherRole) return NextResponse.json({ error: 'Publisher pathways can be assigned only to approved active volunteer accounts.' }, { status: 409 });
+    if (publisherRole !== undefined && !canManagePublisherRole) return NextResponse.json({ error: 'Publisher pathways can be assigned only to approved active volunteer accounts.' }, { status: 409, headers: NO_STORE });
     const updateValues: Record<string, unknown> = {};
     if (accessStatus) updateValues.account_status = accessStatus;
     if (ALLOWED_STATUSES.has(status)) { updateValues.status = status; updateValues.reviewed_at = new Date().toISOString(); }
@@ -94,9 +96,9 @@ export async function PATCH(
       onboarding = { emailSent, onboardingUrl, error: emailError || undefined };
     }
 
-    return NextResponse.json({ volunteer: data, workerCreated: Boolean(workerId), onboarding });
+    return NextResponse.json({ volunteer: data, workerCreated: Boolean(workerId), onboarding }, { headers: NO_STORE });
   } catch (error) {
     console.error('[Admin] Failed to update volunteer application:', error);
-    return NextResponse.json({ error: 'We could not update this application.' }, { status: 500 });
+    return NextResponse.json({ error: 'We could not update this application.' }, { status: 500, headers: NO_STORE });
   }
 }

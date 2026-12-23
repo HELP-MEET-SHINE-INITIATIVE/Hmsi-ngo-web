@@ -6,7 +6,8 @@ import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 const SETUP_HINT = 'Run supabase/role_room_moderation_patch.sql in the Supabase SQL Editor.';
-function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
+const NO_STORE = { 'Cache-Control': 'no-store' };
+function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status, headers: NO_STORE }); }
 
 /** Recent messages in one role room, plus every report waiting for review. */
 export async function GET(request: Request) {
@@ -38,7 +39,7 @@ export async function PATCH(request: Request) {
     const dismissed = await admin.from('role_room_message_reports').update({ status: 'dismissed', ...review }).eq('id', reportId).eq('status', 'pending').select('id');
     if (dismissed.error) return error('The report could not be updated.', 503);
     if (!dismissed.data?.length) return error('This report has already been reviewed.', 409);
-    return NextResponse.json({ dismissed: true });
+    return NextResponse.json({ dismissed: true }, { headers: NO_STORE });
   }
 
   if (body.action === 'remove_message') {
@@ -47,11 +48,23 @@ export async function PATCH(request: Request) {
     const message = await admin.from('role_room_messages').select('id,room_role,author_auth_user_id,author_name,content,created_at').eq('id', messageId).maybeSingle();
     if (message.error) return error('The message could not be loaded.', 503);
 
-    // Save the record first, so a message is never deleted without one.
-    const closed = await admin.from('role_room_message_reports').update({ status: 'removed', ...review }).eq('message_id', messageId).select('id');
-    if (closed.error) return error(`The message was not removed because the removal could not be recorded. ${SETUP_HINT}`, 503);
-    if (!message.data) return closed.data?.length ? NextResponse.json({ removed: true }) : error('This message has already been removed.', 404);
-    if (!closed.data?.length) {
+    // Check report table health before deleting so a message is never deleted without an audit record.
+    const existingReports = await admin.from('role_room_message_reports').select('id,status').eq('message_id', messageId);
+    if (existingReports.error) return error(`The message was not removed because the removal could not be recorded. ${SETUP_HINT}`, 503);
+    const pendingIds = (existingReports.data || []).filter((row) => row.status === 'pending').map((row) => row.id);
+    const hasRemovedAudit = (existingReports.data || []).some((row) => row.status === 'removed');
+
+    if (!message.data) {
+      if (pendingIds.length) {
+        const closed = await admin.from('role_room_message_reports').update({ status: 'removed', ...review }).eq('message_id', messageId).eq('status', 'pending').select('id');
+        if (closed.error) return error('The removal record could not be updated.', 503);
+        return NextResponse.json({ removed: true }, { headers: NO_STORE });
+      }
+      return hasRemovedAudit ? NextResponse.json({ removed: true }, { headers: NO_STORE }) : error('This message has already been removed.', 404);
+    }
+
+    let insertedAuditId: string | null = null;
+    if (!pendingIds.length) {
       const recorded = await admin.from('role_room_message_reports').insert({
         message_id: message.data.id,
         room_role: message.data.room_role,
@@ -63,13 +76,26 @@ export async function PATCH(request: Request) {
         reason: 'Removed by an administrator.',
         status: 'removed',
         ...review,
-      });
+      }).select('id').single();
       if (recorded.error) return error('The message was not removed because the removal could not be recorded.', 503);
+      insertedAuditId = recorded.data?.id || null;
     }
 
     const deleted = await admin.from('role_room_messages').delete().eq('id', messageId);
-    if (deleted.error) return error('The message could not be removed. Please try again.', 503);
-    return NextResponse.json({ removed: true });
+    if (deleted.error) {
+      if (insertedAuditId) {
+        await admin.from('role_room_message_reports').delete().eq('id', insertedAuditId);
+      }
+      return error('The message could not be removed. Please try again.', 503);
+    }
+
+    if (pendingIds.length) {
+      const closed = await admin.from('role_room_message_reports').update({ status: 'removed', ...review }).eq('message_id', messageId).eq('status', 'pending').select('id');
+      if (closed.error) {
+        console.error('[Admin] Removed message but failed to close pending reports:', closed.error);
+      }
+    }
+    return NextResponse.json({ removed: true }, { headers: NO_STORE });
   }
 
   return error('Unsupported moderation action.');

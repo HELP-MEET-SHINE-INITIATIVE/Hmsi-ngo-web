@@ -4,18 +4,19 @@ import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { FUNDRAISER_ADMIN_SELECT } from '../../../../lib/fundraiserContacts';
 
 export const runtime = 'nodejs';
+const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export async function GET(request: Request) {
   if (!getAdminEmailFromCookie(request.headers.get('cookie'))) {
-    return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+    return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401, headers: NO_STORE });
   }
 
   const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503 });
+  if (!admin) return NextResponse.json({ error: 'Supabase is not configured on the server.' }, { status: 503, headers: NO_STORE });
 
   const [fundraisers, volunteers, workers, assignments, messageNotifications, featuredStories, newsArticles, fundraiserCampaigns] = await Promise.all([
     admin.from('fundraisers').select(FUNDRAISER_ADMIN_SELECT).order('created_at', { ascending: false }),
-    admin.from('volunteer_applications').select('id,name,email,phone,interest,message,status,account_status,publisher_role,applicant_role,created_at').order('created_at', { ascending: false }),
+    admin.from('volunteer_applications').select('id,name,email,phone,interest,message,status,account_status,publisher_role,created_at').order('created_at', { ascending: false }),
     admin.from('workers').select('id,name,email,phone,role,status,onboarding_status,created_at').order('created_at', { ascending: false }),
     admin.from('work_assignments').select('id,title,description,kind,status,assigned_worker_id,fundraiser_id,due_at,created_at').eq('is_deleted', false).order('created_at', { ascending: false }),
     admin.from('contact_message_notifications').select('id').limit(1),
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
   if (failedBase?.[1].error) {
     const [table, result] = failedBase;
     console.error(`[Admin] Failed to load ${table}:`, result.error);
-    return NextResponse.json({ error: `Admin data could not be loaded from the ${table} table. ${result.error.message || 'Check the Supabase schema and server key.'}` }, { status: 503 });
+    return NextResponse.json({ error: `Admin data could not be loaded from the ${table} table. Check the Supabase schema and server key.` }, { status: 503, headers: NO_STORE });
   }
 
   const [volunteersWithRole, opportunities, opportunityApplications] = await Promise.all([
@@ -55,5 +56,5 @@ export async function GET(request: Request) {
     opportunities: opportunities.error ? [] : opportunities.data || [],
     opportunityApplications: opportunityApplications.error ? [] : opportunityApplications.data || [],
     migrationWarnings,
-  });
+  }, { headers: NO_STORE });
 }
