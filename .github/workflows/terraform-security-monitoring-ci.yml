@@ -52,7 +52,7 @@ jobs:
         run: terraform validate -no-color
 
       - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v5
+        uses: terraform-linters/setup-tflint@v6
         with:
           tflint_version: v0.53.0
 
