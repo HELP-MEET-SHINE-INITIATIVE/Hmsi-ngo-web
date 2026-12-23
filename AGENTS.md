@@ -25,3 +25,4 @@ Rules for every skill:
 | --- | --- |
 | [verify-changes](skills/verify-changes/SKILL.md) | Installing, testing or building the site, or before opening a pull request |
 | [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero, responsive styles or homepage anchor links |
+| [terraform-lockfile](skills/terraform-lockfile/SKILL.md) | Terraform CI fails on `-lockfile=readonly`, or provider constraints in `infra/terraform/security-monitoring/` change |
