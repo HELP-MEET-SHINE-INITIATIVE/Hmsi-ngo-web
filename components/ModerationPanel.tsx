@@ -1,17 +1,94 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+type Room = 'worker' | 'volunteer' | 'member';
+type RoomMessage = { id: string; author_name: string; content: string; created_at: string };
+type Report = { id: string; message_id: string; room_role: Room; message_author_name: string; message_content: string; reporter_name: string; reason: string; created_at: string };
+const ROOMS: Array<{ id: Room; label: string }> = [{ id: 'worker', label: 'Worker room' }, { id: 'volunteer', label: 'Volunteer room' }, { id: 'member', label: 'Member lounge' }];
+const roomLabel = (room: Room) => ROOMS.find((item) => item.id === room)?.label;
+const when = (value: string) => new Date(value).toLocaleString('en-NG');
+const pill = 'rounded-full px-3 py-2 text-[10px] font-black uppercase tracking-widest disabled:opacity-50';
 
 export default function ModerationPanel() {
-  const [data, setData] = useState<any>({ flags: [], workers: [], volunteers: [] });
+  const [room, setRoom] = useState<Room>('worker');
+  const [messages, setMessages] = useState<RoomMessage[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [setupWarning, setSetupWarning] = useState('');
+  const [people, setPeople] = useState<{ workers: any[]; volunteers: any[] }>({ workers: [], volunteers: [] });
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const load = async () => {
-    const [moderation, overview] = await Promise.all([fetch('/api/admin/moderation', { cache: 'no-store' }), fetch('/api/admin/overview', { cache: 'no-store' })]);
-    const m = await moderation.json(); const o = await overview.json();
-    if (!moderation.ok) throw new Error(m.error || 'Moderation is unavailable.');
-    setData({ flags: m.flags || [], workers: o.workers || [], volunteers: o.volunteers || [] });
+  const [busy, setBusy] = useState(false);
+
+  const loadRoom = useCallback(async () => {
+    const response = await fetch(`/api/admin/moderation?room=${room}`, { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Room messages are unavailable.');
+    setMessages(result.messages || []); setReports(result.reports || []); setSetupWarning(result.setupWarning || '');
+  }, [room]);
+  const loadPeople = useCallback(async () => {
+    const response = await fetch('/api/admin/overview', { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Worker and volunteer records are unavailable.');
+    setPeople({ workers: result.workers || [], volunteers: result.volunteers || [] });
+  }, []);
+  useEffect(() => { loadRoom().catch((cause) => setError(cause.message)); }, [loadRoom]);
+  useEffect(() => { loadPeople().catch((cause) => setError(cause.message)); }, [loadPeople]);
+
+  const patch = async (url: string, body: unknown, done: string, reload: () => Promise<void>) => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The action failed.');
+      setNotice(done);
+      await reload();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The action failed.'); } finally { setBusy(false); }
   };
-  useEffect(() => { load().catch((e) => setError(e.message)); }, []);
-  const action = async (body: any) => { setError(''); setNotice(''); const r = await fetch(body.action === 'delete_comment' ? '/api/admin/moderation' : body.kind === 'worker' ? `/api/admin/workers/${body.id}` : `/api/admin/volunteers/${body.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body.action ? body : { status: body.status, ...(body.kind === 'volunteer' ? { accessStatus: body.status === 'banned' ? 'banned' : 'active' } : {}) }) }); const j = await r.json(); if (!r.ok) return setError(j.error || 'Action failed.'); setNotice('Moderation action completed.'); load().catch(() => undefined); };
-  return <div className="space-y-6"><div><h2 className="text-2xl font-black">Moderation and access</h2><p className="mt-2 text-sm text-[#66716a]">Delete harmful comments, review worker flags, and suspend or restore access.</p></div>{(error || notice) && <p className="rounded-2xl bg-[#f6f4ef] p-4 text-sm">{error || notice}</p>}<section className="rounded-3xl border border-[#d9d6ce] bg-white p-6"><h3 className="text-lg font-black">Flagged comments</h3>{data.flags.length === 0 ? <p className="mt-3 text-sm text-[#66716a]">No comment flags.</p> : data.flags.map((flag: any) => <div key={flag.id} className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f6f4ef] p-4"><div><p className="text-sm font-black">{flag.reason}</p><p className="text-xs text-[#66716a]">Reported by {flag.reporter_role} · {flag.status}</p></div><div className="flex gap-2"><button onClick={() => action({ action: 'delete_comment', commentId: flag.comment_id })} className="rounded-full bg-red-600 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-white">Delete comment</button><button onClick={() => action({ flagId: flag.id, status: 'dismissed' })} className="rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-widest">Dismiss</button></div></div>)}</section><section className="grid gap-6 md:grid-cols-2"><div className="rounded-3xl border border-[#d9d6ce] bg-white p-6"><h3 className="text-lg font-black">Workers</h3>{data.workers.map((w: any) => <div key={w.id} className="mt-3 flex items-center justify-between gap-2 text-sm"><span>{w.name} <small className="text-[#66716a]">({w.status})</small></span><button onClick={() => action({ kind: 'worker', id: w.id, status: w.status === 'active' ? 'inactive' : 'active' })} className="rounded-full border px-3 py-1 text-[10px] font-black uppercase">{w.status === 'active' ? 'Ban' : 'Restore'}</button></div>)}</div><div className="rounded-3xl border border-[#d9d6ce] bg-white p-6"><h3 className="text-lg font-black">Volunteers</h3>{data.volunteers.filter((v: any) => v.status === 'approved').map((v: any) => <div key={v.id} className="mt-3 flex items-center justify-between gap-2 text-sm"><span>{v.name} <small className="text-[#66716a]">({v.account_status || 'active'})</small></span><button onClick={() => action({ kind: 'volunteer', id: v.id, status: v.account_status === 'banned' ? 'active' : 'banned' })} className="rounded-full border px-3 py-1 text-[10px] font-black uppercase">{v.account_status === 'banned' ? 'Restore' : 'Ban'}</button></div>)}</div></section></div>;
+  const removeMessage = (messageId: string, author: string) => {
+    if (!window.confirm(`Remove this message from ${author}? Everyone in the room will stop seeing it.`)) return;
+    void patch('/api/admin/moderation', { action: 'remove_message', messageId }, 'Message removed.', loadRoom);
+  };
+  const dismissReport = (reportId: string) => void patch('/api/admin/moderation', { action: 'dismiss_report', reportId }, 'Report dismissed. The message stays in the room.', loadRoom);
+  const setAccess = (kind: 'worker' | 'volunteer', id: string, status: string) => void patch(`/api/admin/${kind}s/${id}`, { status, ...(kind === 'volunteer' ? { accessStatus: status } : {}) }, 'Access updated.', loadPeople);
+
+  return (
+    <div className="space-y-6">
+      <div><h2 className="text-2xl font-black">Moderation and access</h2><p className="mt-2 text-sm text-[#66716a]">Review reported messages, remove harmful ones, and suspend or restore access.</p></div>
+      {(error || notice) && <p role={error ? 'alert' : 'status'} className={`rounded-2xl p-4 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{error || notice}</p>}
+      {setupWarning && <p className="rounded-2xl bg-[#fff8e8] p-4 text-sm text-[#7a5b16]">{setupWarning}</p>}
+
+      <section className="rounded-3xl border border-[#d9d6ce] bg-white p-6">
+        <h3 className="text-lg font-black">Reported messages</h3>
+        {reports.length === 0 ? <p className="mt-3 text-sm text-[#66716a]">No reports to review.</p> : reports.map((report) => (
+          <div key={report.id} className="mt-4 rounded-2xl bg-[#f6f4ef] p-4">
+            <p className="text-sm font-black wrap-anywhere">{report.reason}</p>
+            <p className="mt-1 text-xs text-[#66716a] wrap-anywhere">Reported by {report.reporter_name} · {roomLabel(report.room_role)} · {when(report.created_at)}</p>
+            <p className="mt-3 whitespace-pre-wrap wrap-anywhere border-l-2 border-[#d9d6ce] pl-3 text-sm"><strong>{report.message_author_name}:</strong> {report.message_content}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button disabled={busy} onClick={() => removeMessage(report.message_id, report.message_author_name)} className={`${pill} bg-red-600 text-white`}>Remove message</button>
+              <button disabled={busy} onClick={() => dismissReport(report.id)} className={`${pill} border`}>Dismiss</button>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="rounded-3xl border border-[#d9d6ce] bg-white p-6">
+        <h3 className="text-lg font-black">Room messages</h3>
+        <div className="mt-3 flex flex-wrap gap-2">{ROOMS.map((item) => <button key={item.id} onClick={() => setRoom(item.id)} aria-pressed={room === item.id} className={`${pill} ${room === item.id ? 'bg-[#1e5b49] text-white' : 'border'}`}>{item.label}</button>)}</div>
+        <div className="mt-4 max-h-[32rem] overflow-y-auto">
+          {messages.length === 0 ? <p className="text-sm text-[#66716a]">No messages in this room.</p> : messages.map((message) => (
+            <div key={message.id} className="flex items-start justify-between gap-4 border-b border-[#ece8df] py-3 last:border-0">
+              <div className="min-w-0"><p className="text-sm font-black wrap-anywhere">{message.author_name} <span className="text-xs font-normal text-[#66716a]">{when(message.created_at)}</span></p><p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm">{message.content}</p></div>
+              <button disabled={busy} onClick={() => removeMessage(message.id, message.author_name)} className={`${pill} shrink-0 border border-red-200 text-red-700`}>Remove</button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-3xl border border-[#d9d6ce] bg-white p-6"><h3 className="text-lg font-black">Workers</h3>{people.workers.map((worker) => <div key={worker.id} className="mt-3 flex items-center justify-between gap-2 text-sm"><span>{worker.name} <small className="text-[#66716a]">({worker.status})</small></span><button disabled={busy} onClick={() => setAccess('worker', worker.id, worker.status === 'active' ? 'inactive' : 'active')} className="rounded-full border px-3 py-1 text-[10px] font-black uppercase">{worker.status === 'active' ? 'Ban' : 'Restore'}</button></div>)}</div>
+        <div className="rounded-3xl border border-[#d9d6ce] bg-white p-6"><h3 className="text-lg font-black">Volunteers</h3>{people.volunteers.filter((volunteer) => volunteer.status === 'approved').map((volunteer) => <div key={volunteer.id} className="mt-3 flex items-center justify-between gap-2 text-sm"><span>{volunteer.name} <small className="text-[#66716a]">({volunteer.account_status || 'active'})</small></span><button disabled={busy} onClick={() => setAccess('volunteer', volunteer.id, volunteer.account_status === 'banned' ? 'active' : 'banned')} className="rounded-full border px-3 py-1 text-[10px] font-black uppercase">{volunteer.account_status === 'banned' ? 'Restore' : 'Ban'}</button></div>)}</div>
+      </section>
+    </div>
+  );
 }

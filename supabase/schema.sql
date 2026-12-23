@@ -127,8 +127,8 @@ create index if not exists work_assignments_worker_status_idx
 -- Additive cross-role onboarding fields and one-email application register.
 alter table public.volunteer_applications add column if not exists location varchar(160);
 alter table public.workers add column if not exists location varchar(160);
-alter table public.hmsi_member_applications add column if not exists location varchar(160);
-alter table public.hmsi_members add column if not exists location varchar(160);
+alter table if exists public.hmsi_member_applications add column if not exists location varchar(160);
+alter table if exists public.hmsi_members add column if not exists location varchar(160);
 
 create table if not exists public.application_email_registry (
   id uuid primary key default gen_random_uuid(),

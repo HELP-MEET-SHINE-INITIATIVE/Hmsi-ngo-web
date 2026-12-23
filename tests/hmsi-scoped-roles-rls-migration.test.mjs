@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const migrationPath = fileURLToPath(new URL('../supabase/hmsi_scoped_roles_rls_dry_run_migration.sql', import.meta.url));
+const migrationPath = fileURLToPath(new URL('../supabase/hmsi_scoped_roles_rls_migration.sql', import.meta.url));
 const planPath = fileURLToPath(new URL('../docs/hmsi_scoped_roles_rls_migration_plan_2026-08-27.md', import.meta.url));
 const backfillPath = fileURLToPath(new URL('../supabase/hmsi_role_identity_backfill_review_dry_run.sql', import.meta.url));
 const backfillRunbookPath = fileURLToPath(new URL('../docs/hmsi_role_identity_backfill_activation_runbook_2026-08-27.md', import.meta.url));

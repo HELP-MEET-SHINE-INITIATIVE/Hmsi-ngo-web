@@ -16,7 +16,9 @@ const vercel = read('vercel.json');
 const refresh = read('app/api/portal/auth/refresh/route.ts');
 const portalAuth = read('lib/portalAuth.ts');
 const authContext = read('lib/auth.tsx');
+const portalFetch = read('lib/portalFetch.ts');
 const roomApi = read('app/api/portal/rooms/[role]/route.ts');
+const roomAccess = read('lib/roleRooms.ts');
 const roleRoom = read('components/RoleRoom.tsx');
 
 test('retention schema records recovery and archive state without adding immediate-delete defaults', () => {
@@ -78,13 +80,15 @@ test('session refresh rotates tokens server-side and never returns access or ref
   assert.match(refresh, /attachPortalSession/);
   assert.doesNotMatch(refresh, /NextResponse\.json\(\{[^}]*accessToken/);
   assert.doesNotMatch(refresh, /NextResponse\.json\(\{[^}]*refreshToken/);
-  assert.match(authContext, /\/api\/portal\/auth\/refresh/);
+  assert.match(authContext, /renewPortalSession/);
+  assert.match(portalFetch, /\/api\/portal\/auth\/refresh/);
   assert.match(authContext, /30 \* 60 \* 1000/);
 });
 
 test('role rooms require a matching active portal identity and use role-scoped persistent messages', () => {
-  assert.match(roomApi, /getPortalIdentity/);
-  assert.match(roomApi, /identity\.role !== rawRole/);
+  assert.match(roomApi, /authorizeRoleRoom/);
+  assert.match(roomAccess, /getPortalIdentity/);
+  assert.match(roomAccess, /identity\.role !== rawRole/);
   assert.match(roomApi, /from\('role_room_messages'\)/);
   assert.match(roomApi, /author_auth_user_id: access\.identity\.authUserId/);
   assert.match(roleRoom, /Worker Operations & Daily Activities/);

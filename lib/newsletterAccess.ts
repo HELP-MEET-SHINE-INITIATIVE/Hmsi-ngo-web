@@ -2,6 +2,7 @@ import { getAdminEmailFromCookie } from './adminSession';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getWorkerSessionFromCookie } from './workerSession';
 import { getMemberSessionFromCookie } from './memberSession';
+import { getSignedInRecordId } from './signedInRecord';
 
 export type NewsletterViewer = {
   email: string;
@@ -42,15 +43,15 @@ export async function getNewsletterViewer(
     return { email: member.data.email, name: member.data.name, role: 'member' };
   }
 
+  const volunteerId = await getSignedInRecordId(request, 'volunteer', email);
+  if (!volunteerId) return null;
   const volunteer = await admin
     .from('volunteer_applications')
-    .select('name,email,applicant_role,account_status')
-    .ilike('email', email)
+    .select('name,email')
+    .eq('id', volunteerId)
     .eq('status', 'approved')
     .eq('account_status', 'active')
     .neq('applicant_role', 'worker')
-    .order('created_at', { ascending: false })
-    .limit(1)
     .maybeSingle();
   if (volunteer.error || !volunteer.data) return null;
   return { email: volunteer.data.email, name: volunteer.data.name, role: 'volunteer' };

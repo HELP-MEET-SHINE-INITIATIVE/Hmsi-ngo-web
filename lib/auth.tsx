@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { renewPortalSession } from './portalFetch';
 
 type User = {
   authUserId?: string;
@@ -38,9 +39,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const refresh = () => fetch('/api/portal/auth/refresh', { method: 'POST', credentials: 'include', cache: 'no-store' })
-      .then(async (response) => response.ok ? (await response.json()).profile as User : null)
-      .then((profile) => { if (profile) setUser(profile); })
+    const refresh = () => renewPortalSession<User>()
+      .then(({ profile }) => { if (profile) setUser(profile); })
       .catch(() => undefined);
     const timer = window.setInterval(refresh, 30 * 60 * 1000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
