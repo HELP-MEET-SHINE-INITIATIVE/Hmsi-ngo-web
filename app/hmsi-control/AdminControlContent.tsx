@@ -202,6 +202,8 @@ export default function AdminControlContent() {
   const [navSearch, setNavSearch] = useState('');
   const [applicationFilter, setApplicationFilter] = useState<ApplicationFilter>('all');
   const [applicationQuery, setApplicationQuery] = useState('');
+  const [opportunityAppFilter, setOpportunityAppFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [opportunityAppQuery, setOpportunityAppQuery] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -241,6 +243,16 @@ export default function AdminControlContent() {
       return matchesTab && matchesQuery;
     });
   }, [applicationFilter, applicationQuery, data.volunteers]);
+
+  const filteredOpportunityApplications = useMemo(() => {
+    const q = opportunityAppQuery.trim().toLowerCase();
+    return data.opportunityApplications.filter((application) => {
+      const title = data.opportunities.find((opportunity) => opportunity.id === application.opportunity_id)?.title || '';
+      const matchesTab = opportunityAppFilter === 'all' || application.status === opportunityAppFilter;
+      const matchesQuery = !q || `${application.applicant_name || ''} ${application.applicant_email || ''} ${application.applicant_role || ''} ${title}`.toLowerCase().includes(q);
+      return matchesTab && matchesQuery;
+    });
+  }, [data.opportunities, data.opportunityApplications, opportunityAppFilter, opportunityAppQuery]);
 
   const loadOverview = useCallback(async () => {
     const response = await fetch('/api/admin/overview', { cache: 'no-store' });
@@ -372,9 +384,7 @@ export default function AdminControlContent() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Unable to update this record.');
       await loadOverview();
-      if (url.includes('/fundraisers/') && body.status === 'rejected') {
-        setNotice('Fundraiser and uploaded image permanently deleted.');
-      } else if (url.includes('/volunteers/') && body.status === 'approved' && result.onboarding) {
+      if (url.includes('/volunteers/') && body.status === 'approved' && result.onboarding) {
         setNotice(
           result.onboarding.emailSent
             ? `${successMessage} Onboarding invitation email sent.`
@@ -433,18 +443,120 @@ export default function AdminControlContent() {
     }
   };
 
-  const reviewOpportunityApplication = async (id: string, status: string) => {
+  const reviewOpportunityApplication = async (id: string, status: 'approved' | 'rejected', applicantName?: string) => {
+    let reason = '';
+    if (status === 'rejected') {
+      const promptResult = window.prompt(
+        `Reject ${applicantName ? `${applicantName}’s` : 'this'} opportunity application? Add an optional reviewer note to include in their email (leave blank for none):`,
+        '',
+      );
+      if (promptResult === null) return;
+      reason = promptResult.trim().slice(0, 500);
+    }
     setError('');
     setNotice('');
     setIsBusy(true);
     try {
-      const response = await fetch(`/api/admin/opportunity-applications/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const response = await fetch(`/api/admin/opportunity-applications/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reason ? { status, reason } : { status }),
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Unable to review this application.');
       await loadOverview();
-      setNotice(`Opportunity application ${status}.`);
+      const emailNote = result.notification?.sent
+        ? ' Applicant email sent.'
+        : result.notification?.reason === 'email_not_configured'
+          ? ' Email notifications are not configured.'
+          : result.notification?.error
+            ? ` Applicant email was not sent (${result.notification.error}).`
+            : '';
+      setNotice(`Opportunity application ${status}.${emailNote}`);
     } catch (applicationError) {
       setError(applicationError instanceof Error ? applicationError.message : 'Unable to review this application.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const deleteOpportunityApplication = async (id: string, applicantName: string) => {
+    if (!window.confirm(`Remove ${applicantName}’s opportunity application from the active list? Rejected records are snapshotted into the 30-day archive first. Approved applications cannot be deleted here.`)) return;
+    setError('');
+    setNotice('');
+    setIsBusy(true);
+    try {
+      const response = await fetch(`/api/admin/opportunity-applications/${id}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to delete this application.');
+      await loadOverview();
+      setNotice(result.archived ? 'Opportunity application removed (30-day archive snapshot saved).' : 'Opportunity application deleted.');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete this application.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const updateOpportunityStatus = async (id: string, status: 'open' | 'closed' | 'draft') => {
+    setError('');
+    setNotice('');
+    setIsBusy(true);
+    try {
+      const response = await fetch(`/api/admin/opportunities/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to update opportunity status.');
+      await loadOverview();
+      setNotice(`Opportunity marked ${status}.`);
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Unable to update opportunity status.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const deleteOpportunity = async (id: string, title: string, applicationCount: number) => {
+    if (applicationCount > 0) {
+      const typed = window.prompt(
+        `This opportunity has ${applicationCount} linked application${applicationCount === 1 ? '' : 's'} that will be permanently cascade-deleted.\n\nConsider clicking “Close” instead to keep history.\n\nType the exact title to confirm deletion:\n${title}`,
+        '',
+      );
+      if (typed !== title) {
+        if (typed !== null) setError('Title did not match. Opportunity was not deleted.');
+        return;
+      }
+    } else if (!window.confirm(`Delete “${title}” permanently? Consider closing it instead to preserve history.`)) {
+      return;
+    }
+    setError('');
+    setNotice('');
+    setIsBusy(true);
+    try {
+      const response = await fetch(`/api/admin/opportunities/${id}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to delete opportunity.');
+      await loadOverview();
+      setNotice('Opportunity deleted.');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete opportunity.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const deleteVolunteerApplication = async (id: string, name: string) => {
+    if (!window.confirm(`Remove ${name}’s application from the active list? Rejected records are snapshotted into the 30-day archive first. Approved accounts must be removed via the 30-day recovery tool.`)) return;
+    setError('');
+    setNotice('');
+    setIsBusy(true);
+    try {
+      const response = await fetch(`/api/admin/volunteers/${id}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to delete application.');
+      await loadOverview();
+      setNotice('Application deleted.');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete application.');
     } finally {
       setIsBusy(false);
     }
@@ -949,16 +1061,39 @@ export default function AdminControlContent() {
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => updateRecord(`/api/admin/volunteers/${volunteer.id}`, { status: 'rejected' }, volunteer.applicant_role === 'worker' ? 'Worker application rejected.' : 'Volunteer application rejected.')}
+                                onClick={() => {
+                                  if (!window.confirm(`Reject ${volunteer.name}’s ${volunteer.applicant_role === 'worker' ? 'worker' : 'volunteer'} application?`)) return;
+                                  void updateRecord(`/api/admin/volunteers/${volunteer.id}`, { status: 'rejected' }, volunteer.applicant_role === 'worker' ? 'Worker application rejected.' : 'Volunteer application rejected.');
+                                }}
                                 className="rounded-xl border border-red-200 px-4 py-2 text-xs font-bold uppercase tracking-wider text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                               >
                                 Reject
                               </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => deleteVolunteerApplication(volunteer.id, volunteer.name)}
+                                className="rounded-xl border border-[#d9d6ce] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[#66716a] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                              >
+                                Delete
+                              </button>
                             </>
                           ) : (
-                            <span className={`rounded-full border px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider ${badgeClass(volunteer.status)}`}>
-                              {volunteer.status === 'approved' ? 'Approved' : 'Closed'}
-                            </span>
+                            <>
+                              <span className={`rounded-full border px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider ${badgeClass(volunteer.status)}`}>
+                                {volunteer.status === 'approved' ? 'Approved' : 'Rejected'}
+                              </span>
+                              {volunteer.status === 'rejected' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => deleteVolunteerApplication(volunteer.id, volunteer.name)}
+                                  className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -1016,28 +1151,71 @@ export default function AdminControlContent() {
                 </button>
               </form>
               <div className="grid gap-4 md:grid-cols-2">
-                {data.opportunities.map((opportunity) => (
-                  <article key={opportunity.id} className="rounded-2xl border border-[#e2dfd7] bg-white p-5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="rounded-full bg-[#f7eadf] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#b56b3b]">{opportunity.audience}</span>
-                      <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${badgeClass(opportunity.status)}`}>{opportunity.status}</span>
-                    </div>
-                    <h3 className="mt-3 text-lg font-black">{opportunity.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-[#66716a]">{opportunity.description}</p>
-                    <p className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#66716a]">
-                      <Calendar size={14} className="text-[#1e5b49]" />
-                      {formatNigeriaDateTime(opportunity.starts_at) || 'Date pending'} · {opportunity.location}
-                      {opportunity.work_mode === 'remote' && <span className="rounded-full bg-[#e9f0e9] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#1e5b49]">Remote work</span>}
-                    </p>
-                  </article>
-                ))}
+                {data.opportunities.map((opportunity) => {
+                  const linkedCount = data.opportunityApplications.filter((item) => item.opportunity_id === opportunity.id).length;
+                  return (
+                    <article key={opportunity.id} className="flex flex-col justify-between rounded-2xl border border-[#e2dfd7] bg-white p-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="rounded-full bg-[#f7eadf] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#b56b3b]">{opportunity.audience}</span>
+                          <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${badgeClass(opportunity.status)}`}>{opportunity.status}</span>
+                        </div>
+                        <h3 className="mt-3 text-lg font-black">{opportunity.title}</h3>
+                        <p className="mt-2 text-sm leading-6 text-[#66716a]">{opportunity.description}</p>
+                        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#66716a]">
+                          <Calendar size={14} className="text-[#1e5b49]" />
+                          {formatNigeriaDateTime(opportunity.starts_at) || 'Date pending'} · {opportunity.location}
+                          {opportunity.work_mode === 'remote' && <span className="rounded-full bg-[#e9f0e9] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#1e5b49]">Remote work</span>}
+                        </p>
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#f0ece3] pt-3">
+                        <span className="mr-auto text-xs font-semibold text-[#66716a]">{linkedCount} application{linkedCount === 1 ? '' : 's'}</span>
+                        {opportunity.status === 'open' ? (
+                          <button type="button" disabled={isBusy} onClick={() => updateOpportunityStatus(opportunity.id, 'closed')} className="rounded-xl border border-[#d9d6ce] px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#66716a] transition hover:border-[#17221e] hover:text-[#17221e] disabled:opacity-50">Close</button>
+                        ) : (
+                          <button type="button" disabled={isBusy} onClick={() => updateOpportunityStatus(opportunity.id, 'open')} className="rounded-xl bg-[#1e5b49] px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#17221e] disabled:opacity-50">Reopen</button>
+                        )}
+                        <button type="button" disabled={isBusy} onClick={() => deleteOpportunity(opportunity.id, opportunity.title, linkedCount)} className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-red-600 transition hover:bg-red-50 disabled:opacity-50">Delete</button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
               <div className="space-y-3">
-                <h3 className="text-lg font-black">Opportunity applications</h3>
-                {data.opportunityApplications.length === 0 ? (
-                  <Empty text="No opportunity applications yet." />
+                <div className="flex flex-col gap-1">
+                  <h3 className="text-lg font-black">Opportunity applications</h3>
+                  <p className="text-xs leading-5 text-[#66716a]">Approving an opportunity application records the decision for this posting; it does not automatically create a worker or volunteer portal account. Approved records are kept for retention history.</p>
+                </div>
+                <div className="flex flex-col gap-3 rounded-2xl border border-[#e2dfd7] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap gap-1.5">
+                    {([
+                      { id: 'all', label: `All (${data.opportunityApplications.length})` },
+                      { id: 'pending', label: `Pending (${pendingOpportunityApplications.length})` },
+                      { id: 'approved', label: 'Approved' },
+                      { id: 'rejected', label: 'Rejected' },
+                    ] as const).map((pill) => (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setOpportunityAppFilter(pill.id)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          opportunityAppFilter === pill.id ? 'bg-[#1e5b49] text-white' : 'bg-[#f6f4ef] text-[#66716a] hover:bg-[#e9f0e9] hover:text-[#1e5b49]'
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="flex min-w-0 items-center gap-2 rounded-xl border border-[#d9d6ce] bg-[#f6f4ef] px-3 py-2 sm:w-64">
+                    <Search size={15} className="shrink-0 text-[#66716a]" />
+                    <span className="sr-only">Search opportunity applications</span>
+                    <input value={opportunityAppQuery} onChange={(event) => setOpportunityAppQuery(event.target.value)} placeholder="Search applicant or role…" className="min-w-0 flex-1 bg-transparent text-xs outline-none" />
+                  </label>
+                </div>
+                {filteredOpportunityApplications.length === 0 ? (
+                  <Empty text={data.opportunityApplications.length === 0 ? 'No opportunity applications yet.' : 'No opportunity applications match this filter.'} />
                 ) : (
-                  data.opportunityApplications.map((application) => (
+                  filteredOpportunityApplications.map((application) => (
                     <article key={application.id} className="rounded-2xl border border-[#e2dfd7] bg-white p-5">
                       <div className="flex flex-col justify-between gap-4 md:flex-row">
                         <div className="min-w-0">
@@ -1048,17 +1226,29 @@ export default function AdminControlContent() {
                           <h4 className="mt-2.5 text-lg font-black">{application.applicant_name}</h4>
                           <p className="mt-0.5 break-all text-sm text-[#66716a]">{application.applicant_email} · {application.applicant_phone}</p>
                           <p className="mt-1.5 text-xs font-bold text-[#b56b3b]">{data.opportunities.find((opportunity) => opportunity.id === application.opportunity_id)?.title || 'Opportunity'}</p>
+                          {(application.reviewed_by || application.rejection_reason) && (
+                            <p className="mt-1.5 text-xs leading-5 text-[#66716a]">
+                              {application.reviewed_by && <span>Reviewed by <strong className="text-[#17221e]">{application.reviewed_by}</strong>{application.reviewed_at ? ` · ${formatNigeriaDateTime(application.reviewed_at)}` : ''}</span>}
+                              {application.rejection_reason && <span className="block text-red-700">Note: {application.rejection_reason}</span>}
+                            </p>
+                          )}
                         </div>
                         <div className="flex shrink-0 flex-wrap items-start gap-2">
                           {application.status === 'pending' ? (
                             <>
-                              <button type="button" disabled={isBusy} onClick={() => reviewOpportunityApplication(application.id, 'approved')} className="rounded-xl bg-[#1e5b49] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#17221e] disabled:opacity-50">Approve</button>
-                              <button type="button" disabled={isBusy} onClick={() => reviewOpportunityApplication(application.id, 'rejected')} className="rounded-xl border border-red-200 px-4 py-2 text-xs font-bold uppercase tracking-wider text-red-600 hover:bg-red-50 disabled:opacity-50">Reject</button>
+                              <button type="button" disabled={isBusy} onClick={() => reviewOpportunityApplication(application.id, 'approved', application.applicant_name)} className="rounded-xl bg-[#1e5b49] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#17221e] disabled:opacity-50">Approve</button>
+                              <button type="button" disabled={isBusy} onClick={() => reviewOpportunityApplication(application.id, 'rejected', application.applicant_name)} className="rounded-xl border border-red-200 px-4 py-2 text-xs font-bold uppercase tracking-wider text-red-600 hover:bg-red-50 disabled:opacity-50">Reject</button>
+                              <button type="button" disabled={isBusy} onClick={() => deleteOpportunityApplication(application.id, application.applicant_name)} className="rounded-xl border border-[#d9d6ce] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[#66716a] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50">Delete</button>
                             </>
                           ) : (
-                            <span className={`rounded-full border px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider ${badgeClass(application.status)}`}>
-                              {application.status === 'approved' ? 'Approved' : 'Closed'}
-                            </span>
+                            <>
+                              <span className={`rounded-full border px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider ${badgeClass(application.status)}`}>
+                                {application.status === 'approved' ? 'Approved' : 'Rejected'}
+                              </span>
+                              {application.status === 'rejected' && (
+                                <button type="button" disabled={isBusy} onClick={() => deleteOpportunityApplication(application.id, application.applicant_name)} className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-red-600 transition hover:bg-red-50 disabled:opacity-50">Delete</button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>

@@ -76,12 +76,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'Invalid fundraiser status.' }, { status: 400, headers: NO_STORE });
     }
 
-    if (status === 'rejected') {
-      const deleted = await permanentlyDeleteFundraiser(admin, id);
-      if (!deleted) return NextResponse.json({ error: 'Fundraiser record was not found.' }, { status: 404, headers: NO_STORE });
-      return NextResponse.json({ deleted: true, id, message: 'Fundraiser and uploaded image permanently deleted.' }, { headers: NO_STORE });
-    }
-
     const updates: Record<string, unknown> = {};
     if (status) updates.status = status;
 

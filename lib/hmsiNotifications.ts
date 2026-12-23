@@ -127,6 +127,31 @@ export function presidentAlertTemplate(input: { title: string; summary: string; 
   return { html, text: `Dear Mr. President,\n\n${input.title}\n${input.summary}\n\n${textRows(input.rows)}${input.portalUrl ? `\n\nOpen HMSI administration: ${input.portalUrl}` : ''}` };
 }
 
+export function opportunityReviewTemplate(input: {
+  name: string;
+  opportunityTitle: string;
+  role: 'volunteer' | 'worker';
+  status: 'approved' | 'rejected';
+  reason?: string | null;
+}) {
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.hmsi.org.ng').replace(/\/$/, '');
+  const roleLabel = input.role === 'worker' ? 'worker' : 'volunteer';
+  if (input.status === 'approved') {
+    const body = `<p style="margin-top:0">Dear ${escapeHtml(input.name)},</p><p>Your ${roleLabel} application for <strong>${escapeHtml(input.opportunityTitle)}</strong> has been <strong>approved</strong>.</p><p>Please note: this approval applies to this specific opportunity posting. If you do not yet have an active HMSI ${roleLabel} portal account, separate onboarding approval is still required before portal access is issued.</p><p><a href="${escapeHtml(siteUrl)}/opportunities" style="display:inline-block;background:#1e5b49;color:#ffffff;padding:12px 18px;text-decoration:none;font-weight:700">View HMSI opportunities</a></p>`;
+    return {
+      html: officialShell({ eyebrow: 'HMSI Opportunities', title: 'Your opportunity application was approved', body, footer: 'HMSI Notifications · Official opportunity review correspondence' }),
+      text: `Dear ${input.name},\n\nYour ${roleLabel} application for "${input.opportunityTitle}" has been approved.\n\nNote: This approval applies to this posting. If you do not yet have an active HMSI ${roleLabel} portal account, separate onboarding approval is still required.\n\nOpportunities: ${siteUrl}/opportunities`,
+    };
+  }
+  const reasonBlock = input.reason ? `<p><strong>Note from reviewer:</strong> ${escapeHtml(input.reason)}</p>` : '';
+  const reasonText = input.reason ? `\nNote from reviewer: ${input.reason}\n` : '\n';
+  const body = `<p style="margin-top:0">Dear ${escapeHtml(input.name)},</p><p>Thank you for applying for <strong>${escapeHtml(input.opportunityTitle)}</strong>. After review, your ${roleLabel} application was not selected at this time.</p>${reasonBlock}<p>You are welcome to explore other open HMSI roles as they are published.</p><p><a href="${escapeHtml(siteUrl)}/opportunities" style="display:inline-block;background:#1e5b49;color:#ffffff;padding:12px 18px;text-decoration:none;font-weight:700">Browse open opportunities</a></p>`;
+  return {
+    html: officialShell({ eyebrow: 'HMSI Opportunities', title: 'Update on your opportunity application', body, footer: 'HMSI Notifications · Official opportunity review correspondence' }),
+    text: `Dear ${input.name},\n\nThank you for applying for "${input.opportunityTitle}". After review, your ${roleLabel} application was not selected at this time.${reasonText}\nBrowse other open roles: ${siteUrl}/opportunities`,
+  };
+}
+
 export async function sendHmsiNotification(input: { sender: HmsiSender; to: string[]; subject: string; html: string; text: string; idempotencyKey?: string }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { sent: false, reason: 'email_not_configured' as const };
