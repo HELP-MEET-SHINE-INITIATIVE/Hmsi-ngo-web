@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../lib/adminSession';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
-import { createCredentialCode, createMemberNumber, hashCredentialCode } from '../../../../lib/hmsiCredentials';
-import { assignmentEmail, sendPortalEmail } from '../../../../lib/portalEmail';
 import { hasSameOrigin } from '../../../../lib/editorialAdmin';
+import { noticeMessage, resendTaskNotice, sendWorkerTaskNotice } from '../../../../lib/taskNotices';
 
 export const runtime = 'nodejs';
 const ALLOWED_KINDS = new Set(['assistance', 'job']);
@@ -11,7 +10,7 @@ const ALLOWED_STATUSES = new Set(['assigned', 'in_progress', 'submitted', 'compl
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 function adminEmail(request: Request) { return getAdminEmailFromCookie(request.headers.get('cookie')); }
 
-const assignmentSelect = 'id,title,description,kind,status,assigned_worker_id,fundraiser_id,due_at,completion_note,review_note,submitted_at,completed_at,reviewed_at,reviewed_by,created_at,updated_at,admin_note';
+const assignmentSelect = 'id,title,description,kind,status,assigned_worker_id,fundraiser_id,due_at,completion_note,review_note,submitted_at,completed_at,reviewed_at,reviewed_by,created_at,updated_at,admin_note,notification_status,notification_sent_at,notification_error';
 
 export async function GET(request: Request) {
   const actor = adminEmail(request);
@@ -48,7 +47,7 @@ export async function POST(request: Request) {
   const idempotencyKey = String(request.headers.get('idempotency-key') || body.idempotencyKey || '').trim().slice(0, 180) || null;
     if (!title || !description || !workerId || !ALLOWED_KINDS.has(kind)) return error('Title, description, type, and worker are required.');
     if (body.dueAt && !dueAt) return error('Due date is invalid.');
-    const worker = await admin.from('workers').select('id,name,email,role,status,onboarding_status').eq('id', workerId).maybeSingle();
+    const worker = await admin.from('workers').select('id,name,email,role,status,onboarding_status,auth_user_id').eq('id', workerId).maybeSingle();
     if (worker.error) throw worker.error;
     if (!worker.data || worker.data.status !== 'active') return error('Choose an active worker.');
 
@@ -75,29 +74,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ assignment: { ...inserted.data, notification_status: 'not_sent' }, notification }, { status: 201 });
     }
 
-    const activeCard = await admin.from('hmsi_id_cards').select('id,member_number,activated_at').eq('holder_role', 'worker').eq('holder_id', workerId).eq('status', 'active').order('issued_at', { ascending: false }).limit(1).maybeSingle();
-    let memberNumber: string | null = activeCard.data?.member_number || null;
-    let activationCode: string | undefined;
-    const activated = Boolean(activeCard.data?.activated_at);
-    if (!activeCard.data || !activated) {
-      await admin.from('hmsi_id_cards').update({ status: 'revoked' }).eq('holder_role', 'worker').eq('holder_id', workerId).eq('status', 'active');
-      activationCode = createCredentialCode();
-      memberNumber = createMemberNumber('worker');
-      const card = await admin.from('hmsi_id_cards').insert({ holder_role: 'worker', holder_id: workerId, holder_name: worker.data.name, holder_email: worker.data.email.trim().toLowerCase(), member_number: memberNumber, role_display: worker.data.role === 'coordinator' ? 'HMSI Worker Coordinator' : 'HMSI Worker', activation_code_hash: hashCredentialCode(activationCode), activation_code_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), status: 'active', issued_by: actor }).select('id').single();
-      if (card.error) throw card.error;
-    }
-
-    const emailContent = assignmentEmail({ workerName: worker.data.name, assignmentTitle: title, assignmentDescription: description, dueAt, memberNumber, activationCode, activated });
-    let notification: { sent: boolean; status: string; messageId?: string | null } = { sent: false, status: 'not_configured' };
-    try {
-      const sent = await sendPortalEmail({ to: worker.data.email, subject: `New HMSI assignment: ${title}`, ...emailContent });
-      notification = sent.sent ? { sent: true, status: 'sent', messageId: sent.messageId } : { sent: false, status: 'not_configured' };
-    } catch (emailError) {
-      console.error('[Admin] Assignment email failed:', emailError instanceof Error ? emailError.message : 'unknown');
-      notification = { sent: false, status: 'failed' };
-    }
-    await admin.from('work_assignments').update({ notification_status: notification.status, notification_message_id: notification.messageId || null, notification_sent_at: notification.sent ? new Date().toISOString() : null, notification_error: notification.status === 'failed' ? 'delivery_failed' : null }).eq('id', inserted.data.id);
-    return NextResponse.json({ assignment: { ...inserted.data, notification_status: notification.status, notification_message_id: notification.messageId || null }, notification }, { status: 201 });
+    // An existing ID card is reused, so earlier activation codes keep working until they expire.
+    const notification = await sendWorkerTaskNotice(admin, inserted.data, worker.data, { actor, actorRole: 'admin' });
+    return NextResponse.json({ assignment: { ...inserted.data, notification_status: notification.status, notification_message_id: notification.messageId }, notification }, { status: 201 });
   } catch (cause) {
     console.error('[Admin] Failed to create assignment:', cause instanceof Error ? cause.message : 'unknown');
     return error('We could not create this assignment.', 500);
@@ -113,6 +92,11 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
     const id = String(body.id || '').trim();
+    if (body.action === 'resend_notice') {
+      const notification = await resendTaskNotice(admin, 'worker', id, actor);
+      if (!notification) return error('This job is closed or its worker is no longer active.', 409);
+      return NextResponse.json({ notification, message: noticeMessage(notification, 'worker') });
+    }
     const title = String(body.title || '').trim();
     const description = String(body.description || '').trim();
     const kind = String(body.kind || '').toLowerCase();
@@ -121,7 +105,7 @@ export async function PATCH(request: Request) {
     const dueAt = body.dueAt ? new Date(body.dueAt).toISOString() : null;
     if (!id || !title || !description || !workerId || !ALLOWED_KINDS.has(kind) || !ALLOWED_STATUSES.has(status)) return error('Assignment, title, description, type, worker, and valid status are required.');
     if (body.dueAt && !dueAt) return error('Due date is invalid.');
-    const current = await admin.from('work_assignments').select('id,status').eq('id', id).eq('is_deleted', false).maybeSingle();
+    const current = await admin.from('work_assignments').select('id,status,assigned_worker_id').eq('id', id).eq('is_deleted', false).maybeSingle();
     if (current.error || !current.data) return error('Assignment was not found.', 404);
     const reviewNote = String(body.reviewNote || body.adminNote || '').trim().slice(0, 4000) || null;
     if (current.data.status === 'submitted' && !['submitted', 'completed', 'cancelled'].includes(status)) return error('Submitted work can only remain submitted, be approved, or be cancelled.', 409);
@@ -131,7 +115,9 @@ export async function PATCH(request: Request) {
     if (worker.error) throw worker.error;
     if (!worker.data || worker.data.status !== 'active') return error('Choose an active worker.', 409);
     const now = new Date().toISOString();
-    const updated = await admin.from('work_assignments').update({ title, description, kind, status, assigned_worker_id: workerId, due_at: dueAt, admin_note: reviewNote, review_note: reviewNote, completed_at: status === 'completed' ? now : null, reviewed_at: ['completed', 'cancelled'].includes(status) ? now : null, reviewed_by: ['completed', 'cancelled'].includes(status) ? actor : null, updated_at: now }).eq('id', id).eq('is_deleted', false).select(assignmentSelect).single();
+    // A new assignee has not been emailed, so the old worker's delivery record must not carry over.
+    const resetNotice = current.data.assigned_worker_id === workerId ? {} : { notification_status: 'not_sent', notification_message_id: null, notification_sent_at: null, notification_error: worker.data.onboarding_status === 'completed' ? null : 'activation_required' };
+    const updated = await admin.from('work_assignments').update({ ...resetNotice, title, description, kind, status, assigned_worker_id: workerId, due_at: dueAt, admin_note: reviewNote, review_note: reviewNote, completed_at: status === 'completed' ? now : null, reviewed_at: ['completed', 'cancelled'].includes(status) ? now : null, reviewed_by: ['completed', 'cancelled'].includes(status) ? actor : null, updated_at: now }).eq('id', id).eq('is_deleted', false).select(assignmentSelect).single();
     if (updated.error) throw updated.error;
     const action = status === 'completed' ? 'approved' : status === 'cancelled' ? 'cancelled' : 'accepted';
     const auditEvent = await admin.from('work_assignment_events').insert({ assignment_id: id, actor_role: 'admin', actor_key: actor, action, note: reviewNote });

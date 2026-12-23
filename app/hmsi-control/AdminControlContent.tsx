@@ -208,7 +208,13 @@ export default function AdminControlContent() {
       if (!response.ok) throw new Error(result.error || 'Unable to create assignment.');
       setAssignmentForm({ title: '', description: '', kind: 'assistance', workerId: '', fundraiserId: '', dueAt: '' });
       await loadOverview();
-      setNotice('Assignment created and sent to the worker queue.');
+      const emailOutcome: Record<string, string> = {
+        sent: 'The worker was emailed.',
+        activation_required: 'The email is held and will be sent when the worker finishes onboarding.',
+        failed: 'The email failed; it will be retried, or use Resend notice on the job assignments page.',
+        not_configured: 'No email was sent because email is not configured.',
+      };
+      setNotice(`Assignment created and added to the worker queue. ${emailOutcome[result.notification?.status] || ''}`.trim());
     } catch (assignmentError) {
       setError(assignmentError instanceof Error ? assignmentError.message : 'Unable to create assignment.');
     } finally {

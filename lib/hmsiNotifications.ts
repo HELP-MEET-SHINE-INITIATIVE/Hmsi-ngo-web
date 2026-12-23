@@ -58,6 +58,18 @@ export function volunteerAssignmentTemplate(input: { name: string; title: string
   return { html, text: `Dear ${input.name},\n\nHMSI has assigned you a new volunteer task: ${input.title}.\nPriority: ${input.priority}\nDue: ${due}\n\nOpen your protected volunteer tasks: ${input.dashboardUrl}\n\nPlease submit any required proof through the portal, not by email.` };
 }
 
+export function memberTaskTemplate(input: { name: string; title: string; priority: string; dueAt: string | null; dashboardUrl: string; cardOnly?: boolean }) {
+  const due = input.dueAt ? new Date(input.dueAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'No due date was set';
+  const cardNote = input.cardOnly ? 'Open it on the phone where you activated your HMSI ID card. If your tasks do not open there, ask HMSI for a new card.' : 'Sign in with your HMSI portal password.';
+  const html = officialShell({
+    eyebrow: 'HMSI Member Task',
+    title: 'A new member task is ready',
+    body: `<p style="margin-top:0">Dear ${escapeHtml(input.name)},</p><p>HMSI has assigned you a new member task: <strong>${escapeHtml(input.title)}</strong>.</p><p><strong>Priority:</strong> ${escapeHtml(input.priority)}<br /><strong>Due:</strong> ${escapeHtml(due)}</p><p><a href="${escapeHtml(input.dashboardUrl)}" style="display:inline-block;background:#1e5b49;color:#ffffff;padding:12px 18px;text-decoration:none;font-weight:700">Open my member tasks</a></p><p>${cardNote} Start the task and submit your completion note there, not by email.</p>`,
+    footer: 'HMSI Onboarding · Official member task correspondence',
+  });
+  return { html, text: `Dear ${input.name},\n\nHMSI has assigned you a new member task: ${input.title}.\nPriority: ${input.priority}\nDue: ${due}\n\nOpen your member tasks: ${input.dashboardUrl}\n${cardNote}\n\nStart the task and submit your completion note there, not by email.` };
+}
+
 export function passwordSetupTemplate(input: { name: string; hmsiId: string; setupUrl: string }) {
   const html = officialShell({
     eyebrow: 'HMSI Portal Activation',

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { processHmsiEmailOutbox, queueDueAbandonedDonationFollowups, queueDueRecurringDonorStewardship } from '../../../../lib/emailAutomation';
+import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
+import { retryFailedTaskNotices } from '../../../../lib/taskNotices';
 
 export const runtime = 'nodejs';
 
@@ -15,7 +17,9 @@ export async function GET(request: Request) {
     const abandoned = await queueDueAbandonedDonationFollowups();
     const recurring = await queueDueRecurringDonorStewardship();
     const result = await processHmsiEmailOutbox(50);
-    return NextResponse.json({ ok: true, abandoned, recurring, ...result });
+    const admin = getSupabaseAdmin();
+    const taskNotices = admin ? await retryFailedTaskNotices(admin) : null;
+    return NextResponse.json({ ok: true, abandoned, recurring, taskNotices, ...result });
   } catch (error) {
     console.error('[EmailOutbox] processing failed:', error instanceof Error ? error.message : 'unknown');
     return NextResponse.json({ error: 'Email outbox processing failed.' }, { status: 500 });

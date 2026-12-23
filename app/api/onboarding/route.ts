@@ -4,6 +4,7 @@ import { hashOnboardingToken } from '../../../lib/onboarding';
 import { createPasswordSetupToken, getPasswordSetupUrl, hashPasswordSetupToken, PASSWORD_SETUP_LINK_DAYS } from '../../../lib/passwordSetup';
 import { passwordSetupTemplate, sendHmsiNotification } from '../../../lib/hmsiNotifications';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
+import { releaseHeldTaskNotices } from '../../../lib/taskNotices';
 
 export const runtime = 'nodejs';
 
@@ -138,6 +139,8 @@ export async function PATCH(request: Request) {
             if (delivery.sent) { const marked = await admin.from('password_setup_links').update({ email_sent_at: new Date().toISOString() }).eq('id', link.data.id); if (marked.error) throw marked.error; setupEmailSent = true; }
           }
         }
+        // Worker tasks only wait for onboarding; volunteer and member tasks wait for a portal sign-in.
+        if (invitation.role === 'worker') await releaseHeldTaskNotices(admin, 'worker', invitation.worker_id, { setupLinkSent: setupEmailSent });
     } else if (invitation.worker_id) {
       await admin.from('workers').update({ onboarding_status: 'in_progress' }).eq('id', invitation.worker_id);
     } else if (invitation.member_id) {

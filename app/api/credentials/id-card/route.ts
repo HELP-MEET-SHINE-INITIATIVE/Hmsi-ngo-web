@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { attachMemberSession } from '../../../../lib/memberSession';
 import { hashCredentialCode } from '../../../../lib/hmsiCredentials';
+import { releaseHeldTaskNotices } from '../../../../lib/taskNotices';
 
 export const runtime = 'nodejs';
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
 
   const updated = await admin.from('hmsi_id_cards').update({ activated_at: new Date().toISOString() }).eq('id', card.data.id).is('activated_at', null).select('id,holder_role,holder_id,holder_name,holder_email,member_number,role_display,activated_at,status,expires_at').single();
   if (updated.error || !updated.data) return error('This activation code has already been used.', 409);
+  await releaseHeldTaskNotices(admin, updated.data.holder_role, updated.data.holder_id);
   const response = NextResponse.json({ card: updated.data, message: 'HMSI member session activated. Keep your physical ID card secure.' });
   return attachMemberSession(response, updated.data.holder_id, updated.data.holder_role, updated.data.holder_email);
 }

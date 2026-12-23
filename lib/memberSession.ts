@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextResponse } from 'next/server';
 
 const COOKIE_NAME = 'hmsi_member_session';
-const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+export const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 type MemberSession = { holderId: string; holderRole: 'worker' | 'volunteer' | 'member'; email: string; exp: number };
 function secret() { return process.env.WORKER_SESSION_SECRET?.trim() || process.env.HMSI_ADMIN_SESSION_SECRET?.trim() || process.env.CRON_SECRET?.trim() || ''; }
 function sign(payload: string) { return createHmac('sha256', secret()).update(payload).digest('base64url'); }

@@ -3,6 +3,7 @@ import { createCredentialCode, createMemberNumber, hashCredentialCode } from '..
 import { hashOnboardingToken } from '../../../../lib/onboarding';
 import { attachPortalSession, signInPortal } from '../../../../lib/portalAuth';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
+import { releaseHeldTaskNotices } from '../../../../lib/taskNotices';
 
 export const runtime = 'nodejs';
 
@@ -145,6 +146,7 @@ export async function POST(request: Request) {
       if (eventInsert.error) throw eventInsert.error;
     }
 
+    await releaseHeldTaskNotices(admin, role, profileId);
     const session = await signInPortal(email, password);
     const response = NextResponse.json({ user: session.identity, hmsiId: card.member_number, redirectTo: '/portal' }, { status: 201 });
     attachPortalSession(response, session.accessToken, session.refreshToken);

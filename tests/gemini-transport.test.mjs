@@ -19,6 +19,7 @@ const recoverRouteSource = await readFile(new URL('../app/api/portal/auth/recove
 const resetPageSource = await readFile(new URL('../app/reset-password/page.tsx', import.meta.url), 'utf8');
 const profileRouteSource = await readFile(new URL('../app/api/portal/profile/route.ts', import.meta.url), 'utf8');
 const assignmentsRouteSource = await readFile(new URL('../app/api/admin/assignments/route.ts', import.meta.url), 'utf8');
+const taskNoticesSource = await readFile(new URL('../lib/taskNotices.ts', import.meta.url), 'utf8');
 const emailSource = await readFile(new URL('../lib/portalEmail.ts', import.meta.url), 'utf8');
 const accessNoticeRouteSource = await readFile(new URL('../app/api/admin/workers/access-notices/route.ts', import.meta.url), 'utf8');
 const adminSessionSource = await readFile(new URL('../lib/adminSession.ts', import.meta.url), 'utf8');
@@ -95,8 +96,9 @@ test('built-in portal Auth is server-backed and role-scoped', () => {
 test('assignment delivery issues worker identity access without granting admin access', () => {
   assert.match(assignmentsRouteSource, /getAdminEmailFromCookie/);
   assert.match(assignmentsRouteSource, /onboarding_status/);
-  assert.match(assignmentsRouteSource, /sendPortalEmail/);
-  assert.match(assignmentsRouteSource, /activationCode/);
+  assert.match(assignmentsRouteSource, /sendWorkerTaskNotice/);
+  assert.match(taskNoticesSource, /sendPortalEmail/);
+  assert.match(taskNoticesSource, /activationCode/);
   assert.match(assignmentsRouteSource, /idempotency-key/);
   assert.match(assignmentsRouteSource, /notification_status/);
   assert.match(assignmentsRouteSource, /notification_message_id/);
@@ -117,6 +119,7 @@ test('assignment delivery issues worker identity access without granting admin a
   assert.match(emailSource, /sender: 'onboarding'/);
   assert.match(notificationSource, /messageId/);
   assert.doesNotMatch(assignmentsRouteSource, /HMSI_ADMIN_PASSWORD/);
+  assert.doesNotMatch(taskNoticesSource, /HMSI_ADMIN_PASSWORD/);
 });
 
 test('official notification routing uses verified HMSI identities and president-safe templates', () => {
