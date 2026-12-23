@@ -2,10 +2,16 @@ name: Temporary Terraform lockfile generation
 
 # TEMPORARY workflow, added only to regenerate .terraform.lock.hcl on a
 # GitHub-hosted runner (which can reach registry.terraform.io) and then
-# removed before the pull request is opened. Manual dispatch only:
-# no push/pull_request triggers, no secrets, no cloud credentials.
+# removed before the pull request is opened. No secrets, no cloud
+# credentials. Push-triggered on this branch because workflow_dispatch
+# requires the workflow file to be on the default branch.
 
 on:
+  push:
+    branches: ["arena/9ee84013-hmsi-ngo-web"]
+    paths:
+      - '.github/workflows/tmp-terraform-lockfile.yml'
+      - 'infra/terraform/security-monitoring/**'
   workflow_dispatch:
 
 permissions:
