@@ -14,6 +14,8 @@ const PUBLIC_PAGES = [
   '/fundraise',
   '/impact',
   '/news',
+  '/security-briefing',
+  '/briefings/nigeria-2026',
   '/stories',
   '/volunteer',
   '/opportunities',

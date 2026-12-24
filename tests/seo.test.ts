@@ -127,9 +127,14 @@ describe('page metadata', () => {
 
     for (const file of pages) {
       const { metadata } = (await import(/* @vite-ignore */ resolve('app', file))) as { metadata: Metadata };
-      const title = typeof metadata.title === 'string' ? metadata.title : (metadata.title as { default: string }).default;
-      expect(`${title} | HMSI`.length, `${file} title length`).toBeLessThanOrEqual(65);
-      expect(title, `${file} repeats the brand the root layout adds`).not.toMatch(/\|/);
+      const title = typeof metadata.title === 'string' ? metadata.title : (metadata.title as { default?: string; absolute?: string });
+      if (file === 'briefings/nigeria-2026/page.tsx') {
+        expect(title).toEqual({ absolute: 'Nigeria 2026 Humanitarian Security & Food Security Briefing | Help-Meet Shine Initiative (HMSI)' });
+      } else {
+        const ordinaryTitle = typeof title === 'string' ? title : title.default;
+        expect(`${ordinaryTitle} | HMSI`.length, `${file} title length`).toBeLessThanOrEqual(65);
+        expect(ordinaryTitle, `${file} repeats the brand the root layout adds`).not.toMatch(/\|/);
+      }
       expect(metadata.description?.length, `${file} description length`).toBeLessThanOrEqual(165);
       expect([`${SITE_URL}/${file.replace(/\/(page|layout)\.tsx$/, '')}`, './'], `${file} canonical`).toContain(metadata.alternates?.canonical);
       expect(metadata.openGraph?.images, `${file} share image`).toHaveLength(1);

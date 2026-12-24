@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ImagePlus, Newspaper, Save, Send, XCircle } from 'lucide-react';
 import OptionalImageUpload from './OptionalImageUpload';
+import { SECURITY_BRIEFING_CATEGORY } from '../lib/securityBriefing';
 
 type NewsViewer = { email: string; name: string; role: 'admin' | 'worker' | 'volunteer' | 'member' };
 type NewsArticle = {
@@ -203,7 +204,8 @@ export default function NewsroomStudio({ viewer }: { viewer: NewsViewer }) {
       <input required minLength={8} placeholder="News headline" value={form.headline} onChange={(event) => setForm({ ...form, headline: event.target.value })} className="rounded-2xl bg-[#f6f4ef] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#1e5b49] md:col-span-2" />
       <input required minLength={20} placeholder="Short factual summary for the homepage" value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} className="rounded-2xl bg-[#f6f4ef] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#1e5b49] md:col-span-2" />
       <textarea required minLength={50} rows={7} placeholder="Write the full news update" value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} className="resize-none rounded-2xl bg-[#f6f4ef] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#1e5b49] md:col-span-2" />
-      <input placeholder="Category, e.g. Field update" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="rounded-2xl bg-[#f6f4ef] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#1e5b49]" />
+      <input aria-label="News category" list="newsroom-categories" placeholder="Category, e.g. Field update or Security Briefing" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="rounded-2xl bg-[#f6f4ef] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#1e5b49]" />
+      <datalist id="newsroom-categories"><option value={SECURITY_BRIEFING_CATEGORY} /></datalist>
       <div className="md:col-span-2"><OptionalImageUpload viewer={{ email: viewer.email, role: viewer.role }} value={form.image_url} onChange={(imageUrl) => setForm({ ...form, image_url: imageUrl })} label="Primary news image" helpText={viewer.role === 'admin' ? 'Required for direct publication. This image becomes the public headline-card background and article hero. JPG, PNG, or WEBP up to 8 MB.' : 'Add a consented, accurate image where available. The administrator will confirm the primary public image before publication.'} /></div>
       <button disabled={isBusy} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1e5b49] py-3 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50 md:col-span-2"><Send size={15} />{viewer.role === 'admin' ? 'Publish news with primary image' : 'Submit news for approval'}</button>
     </form>

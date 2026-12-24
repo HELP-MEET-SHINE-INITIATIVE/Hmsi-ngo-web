@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
+@import "@fontsource-variable/inter/index.css";
 
 @theme {
   /* The full header menu starts just above 1024px. At 1024px and below it collapses into the drawer. */

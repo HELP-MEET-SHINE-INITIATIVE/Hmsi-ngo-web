@@ -16,6 +16,8 @@ const links = [
       { href: '/#impact', label: 'Our impact' },
       { href: '/impact', label: 'Top impact' },
       { href: '/news', label: 'News' },
+      { href: '/security-briefing', label: 'Security Briefing' },
+      { href: '/briefings/nigeria-2026', label: 'Nigeria 2026 Briefing' },
       { href: '/stories', label: 'Field Stories' },
     ],
   },
@@ -126,7 +128,7 @@ export function SiteHeader({ tone = 'solid' }: { tone?: 'solid' | 'overlay' }) {
 
   const menuLink = (link: { href: string; label: string }, className = 'px-4') => (
     <li key={link.href}>
-      <Link href={link.href} aria-current={pathname === link.href ? 'page' : undefined} onClick={close} className={`block whitespace-nowrap rounded-xl py-2.5 text-sm font-bold transition-colors hover:bg-[#e9f0e9] hover:text-[#1e5b49] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1e5b49] aria-[current=page]:text-[#1e5b49] ${className}`}>
+      <Link href={link.href} aria-current={pathname === link.href ? 'page' : undefined} onClick={close} className={`block min-h-11 whitespace-nowrap rounded-xl py-2.5 text-sm font-bold transition-colors hover:bg-[#e9f0e9] hover:text-[#1e5b49] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1e5b49] aria-[current=page]:text-[#1e5b49] ${className}`}>
         {link.label}
       </Link>
     </li>

@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { getSupabaseAdmin } from './supabaseAdmin';
+import { SECURITY_BRIEFING_CATEGORY_FILTER } from './securityBriefing';
 
 /**
  * Published content read on the server, so search engines and link previews get the text in the page itself.
@@ -97,6 +98,20 @@ export async function getPublishedNews(limit = 100): Promise<PublicNewsArticle[]
     .order('published_at', { ascending: false, nullsFirst: false })
     .limit(limit);
   if (error) throw new Error(`News could not be loaded: ${error.message}`);
+  return (data || []) as PublicNewsArticle[];
+}
+
+export async function getPublishedSecurityBriefings(limit = 20): Promise<PublicNewsArticle[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+  const { data, error } = await admin
+    .from('news_articles')
+    .select(NEWS_COLUMNS)
+    .eq('status', 'published')
+    .or(SECURITY_BRIEFING_CATEGORY_FILTER)
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .limit(Number.isInteger(limit) && limit > 0 ? Math.min(limit, 100) : 20);
+  if (error) throw new Error(`Security briefings could not be loaded: ${error.message}`);
   return (data || []) as PublicNewsArticle[];
 }
 

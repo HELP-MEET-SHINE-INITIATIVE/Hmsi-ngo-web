@@ -26,5 +26,7 @@ Rules for every skill:
 | [verify-changes](skills/verify-changes/SKILL.md) | Installing, testing or building the site, or before opening a pull request |
 | [check-layout](skills/check-layout/SKILL.md) | Changing the header, footer, hero, responsive styles or homepage anchor links |
 | [seo-metadata](skills/seo-metadata/SKILL.md) | Adding a public page, or changing titles, share previews, noindex, the sitemap, robots or 404s |
+| [public-news-categories](skills/public-news-categories/SKILL.md) | Connecting public newsroom categories and permanent companion links to a homepage feature without exposing editorial data |
+| [humanitarian-briefing-data](skills/humanitarian-briefing-data/SKILL.md) | Building source-linked humanitarian maps, charts and RSS without merging separate snapshots |
 | [terraform-lockfile](skills/terraform-lockfile/SKILL.md) | Terraform CI fails on `-lockfile=readonly`, or provider constraints in `infra/terraform/security-monitoring/` change |
 | [portal-session-restore](skills/portal-session-restore/SKILL.md) | Portal users are sent back to `/login` after about an hour, or correct passwords are reported as invalid |

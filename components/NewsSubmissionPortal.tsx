@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { FilePenLine, ImagePlus, Loader2, ShieldCheck, UploadCloud } from 'lucide-react';
+import { SECURITY_BRIEFING_CATEGORY } from '../lib/securityBriefing';
 
 type Article = { id: string; headline: string; summary: string; body: string; body_format: string; category: string; image_url: string | null; media_drive_url: string | null; status: string; rejection_reason: string | null; revision_feedback: string | null; revision_requested_at: string | null; created_at: string; reviewed_at: string | null };
 type Draft = { articleId: string; headline: string; summary: string; body: string; category: string; imageUrl: string; mediaDriveUrl: string };
 const publisherLabels: Record<string, string> = { community_publisher: 'Community Publisher', humanitarian_activist: 'Humanitarian Activist', independent_field_reporter: 'Independent Field Reporter' };
-const categories = ['Field News', 'Emergency Relief', 'Local Impact', 'Opinion/Activism'];
+const categories = ['Field News', 'Emergency Relief', 'Local Impact', 'Opinion/Activism', SECURITY_BRIEFING_CATEGORY];
 const freshDraft = (): Draft => ({ articleId: '', headline: '', summary: '', body: '', category: 'Field News', imageUrl: '', mediaDriveUrl: '' });
 
 function InlinePreview({ text }: { text: string }) {
