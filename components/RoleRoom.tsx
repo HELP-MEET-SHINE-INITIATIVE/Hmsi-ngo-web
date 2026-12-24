@@ -3,13 +3,14 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { portalFetch } from '../lib/portalFetch';
+import { ADMIN_ROOM_ACCESS_HEADER, ADMIN_ROOM_ACCESS_VALUE } from '../lib/roomAccess';
 
 type Role = 'worker' | 'volunteer' | 'member';
 type Message = { id: string; author_name: string; content: string; created_at: string };
 const title: Record<Role, string> = { worker: 'Worker Operations & Daily Activities', volunteer: 'Volunteer Community Room', member: 'HMSI Member Lounge' };
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-export default function RoleRoom({ role }: { role: Role }) {
+export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmin?: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [content, setContent] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -21,13 +22,20 @@ export default function RoleRoom({ role }: { role: Role }) {
   const [reason, setReason] = useState('');
   const [reporting, setReporting] = useState(false);
 
+  const roomFetch = useCallback((url: string, init: RequestInit = {}) => {
+    if (!isAdmin) return portalFetch(url, init);
+    const headers = new Headers(init.headers);
+    headers.set(ADMIN_ROOM_ACCESS_HEADER, ADMIN_ROOM_ACCESS_VALUE);
+    return fetch(url, { ...init, cache: 'no-store', credentials: 'include', headers });
+  }, [isAdmin]);
+
   const load = useCallback(async () => {
-    const response = await portalFetch(`/api/portal/rooms/${role}`);
+    const response = await roomFetch(`/api/portal/rooms/${role}`);
     if (response.status === 401) { setSignedOut(true); return; }
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The room is unavailable.');
     setMessages(data.messages || []); setLoadError('');
-  }, [role]);
+  }, [role, roomFetch]);
 
   useEffect(() => {
     if (signedOut) return;
@@ -41,7 +49,7 @@ export default function RoleRoom({ role }: { role: Role }) {
     if (!content.trim()) return;
     setSending(true); setError(''); setNotice('');
     try {
-      const response = await portalFetch(`/api/portal/rooms/${role}`, post({ content }));
+      const response = await roomFetch(`/api/portal/rooms/${role}`, post({ content }));
       if (response.status === 401) { setSignedOut(true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The message could not be sent.');
@@ -53,7 +61,7 @@ export default function RoleRoom({ role }: { role: Role }) {
     event.preventDefault();
     setReporting(true); setError(''); setNotice('');
     try {
-      const response = await portalFetch(`/api/portal/rooms/${role}/reports`, post({ messageId: reportingId, reason }));
+      const response = await roomFetch(`/api/portal/rooms/${role}/reports`, post({ messageId: reportingId, reason }));
       if (response.status === 401) { setSignedOut(true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The report could not be sent.');
@@ -66,13 +74,13 @@ export default function RoleRoom({ role }: { role: Role }) {
       <div className="mx-auto max-w-3xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-[#b56b3b]">Active HMSI portal</p>
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-[#b56b3b]">{isAdmin ? 'Administrator room access' : 'Active HMSI portal'}</p>
             <h1 className="mt-2 text-4xl font-black">{title[role]}</h1>
-            <p className="mt-3 text-sm leading-6 text-[#66716a]">Only active users with the matching role can read or send messages here. HMSI administrators can read and remove messages. Messages refresh while this page is open.</p>
+            <p className="mt-3 text-sm leading-6 text-[#66716a]">{isAdmin ? 'You are viewing this room as HMSI Admin. Messages you send are attributed to HMSI Admin. Use moderation to remove messages or review reports.' : 'Only active users with the matching role can read or send messages here. HMSI administrators can also read the room, post as HMSI Admin, and remove messages. Messages refresh while this page is open.'}</p>
           </div>
-          <Link href="/portal" className="inline-flex shrink-0 self-start rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">My workspace</Link>
+          {isAdmin ? <Link href="/hmsi-control?view=moderation" className="inline-flex shrink-0 self-start rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">Admin moderation</Link> : <Link href="/portal" className="inline-flex shrink-0 self-start rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">My workspace</Link>}
         </div>
-        {signedOut && <p role="alert" className="mt-5 rounded-2xl border border-[#e1ad45]/40 bg-[#fff8e8] p-4 text-sm text-[#7a5b16]">Your session has ended. <Link href="/login" className="font-black underline">Sign in again</Link> to keep using this room.</p>}
+        {signedOut && <p role="alert" className="mt-5 rounded-2xl border border-[#e1ad45]/40 bg-[#fff8e8] p-4 text-sm text-[#7a5b16]">Your session has ended. <Link href={isAdmin ? '/hmsi-control' : '/login'} className="font-black underline">{isAdmin ? 'Sign in to admin control' : 'Sign in again'}</Link> to keep using this room.</p>}
         {!signedOut && (error || loadError) && <p role="alert" className="mt-5 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error || loadError}</p>}
         {notice && <p role="status" className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">{notice}</p>}
         <section className="mt-8 space-y-3 rounded-3xl border border-[#d9d6ce] bg-white p-5">
@@ -80,11 +88,11 @@ export default function RoleRoom({ role }: { role: Role }) {
             <article key={message.id} className="border-b border-[#ece8df] pb-3 last:border-0">
               <div className="flex items-start justify-between gap-3">
                 <strong className="min-w-0 text-sm wrap-anywhere">{message.author_name}</strong>
-                <button type="button" disabled={signedOut} onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReason(''); }} aria-expanded={reportingId === message.id} aria-label={`Report message from ${message.author_name}`} className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-[#66716a] underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50">{reportingId === message.id ? 'Cancel' : 'Report'}</button>
+                {!isAdmin && <button type="button" disabled={signedOut} onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReason(''); }} aria-expanded={reportingId === message.id} aria-label={`Report message from ${message.author_name}`} className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-[#66716a] underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50">{reportingId === message.id ? 'Cancel' : 'Report'}</button>}
               </div>
               <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-6">{message.content}</p>
               <time className="mt-2 block text-xs text-[#66716a]">{new Date(message.created_at).toLocaleString('en-NG')}</time>
-              {reportingId === message.id && (
+              {!isAdmin && reportingId === message.id && (
                 <form onSubmit={report} className="mt-3 rounded-2xl bg-[#f6f4ef] p-4">
                   <label htmlFor="report-reason" className="block text-xs font-black">What is wrong with this message?</label>
                   <input id="report-reason" required minLength={3} maxLength={500} autoFocus value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2 w-full rounded-xl border border-[#d9d6ce] bg-white p-3 text-sm" />
@@ -95,9 +103,9 @@ export default function RoleRoom({ role }: { role: Role }) {
           ))}
         </section>
         <form onSubmit={send} className="mt-5 rounded-3xl border border-[#d9d6ce] bg-white p-5">
-          <label className="block text-sm font-black" htmlFor="room-message">Message</label>
-          <textarea id="room-message" value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} rows={4} className="mt-2 w-full rounded-2xl border border-[#d9d6ce] p-3" placeholder="Share a relevant daily update…" />
-          <button disabled={sending || signedOut} className="mt-3 rounded-full bg-[#1e5b49] px-5 py-3 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50">{sending ? 'Sending…' : 'Send message'}</button>
+          <label className="block text-sm font-black" htmlFor="room-message">{isAdmin ? 'Message as HMSI Admin' : 'Message'}</label>
+          <textarea id="room-message" value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} rows={4} className="mt-2 w-full rounded-2xl border border-[#d9d6ce] p-3" placeholder={isAdmin ? 'Share an administrator update…' : 'Share a relevant daily update…'} />
+          <button disabled={sending || signedOut} className="mt-3 rounded-full bg-[#1e5b49] px-5 py-3 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50">{sending ? 'Sending…' : isAdmin ? 'Post as HMSI Admin' : 'Send message'}</button>
         </form>
       </div>
     </main>

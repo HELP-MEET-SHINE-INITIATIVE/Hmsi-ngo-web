@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { loadData, saveData } from "../../lib/data";
@@ -42,6 +42,7 @@ import {
 export default function DashboardContent() {
   const { user, logout, isLoading: authLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [adminViewer, setAdminViewer] = useState<any>(null);
@@ -59,28 +60,38 @@ export default function DashboardContent() {
   const [notice, setNotice] = useState('');
   const [messageUnreadCount, setMessageUnreadCount] = useState(0);
   const mediaInputRef = useRef<HTMLInputElement>(null);
-  const viewer = user || adminViewer || memberViewer;
+  // A validated admin session is distinct from the portal profile. Prefer it when both
+  // cookies exist so an administrator always sees the admin room navigation.
+  const viewer = adminViewer || user || memberViewer;
 
   useEffect(() => {
-    if (authLoading || user) {
-      if (user) setAdminCheckLoading(false);
-      return;
-    }
-    Promise.all([
-      fetch('/api/admin/session', { cache: 'no-store' }).then((response) => response.json()),
-      fetch('/api/member/session', { cache: 'no-store' }).then((response) => response.json()),
-    ])
+    if (authLoading) return;
+    let active = true;
+    setAdminCheckLoading(true);
+    const adminRequest = fetch('/api/admin/session', { cache: 'no-store' }).then((response) => response.json());
+    const memberRequest = user
+      ? Promise.resolve(null)
+      : fetch('/api/member/session', { cache: 'no-store' }).then((response) => response.json());
+    Promise.all([adminRequest, memberRequest])
       .then(([adminResult, memberResult]) => {
+        if (!active) return;
         if (adminResult.authenticated) {
-          const previewRole = typeof window !== 'undefined' && window.location.pathname === '/worker-dashboard' ? 'worker' : 'volunteer';
-          setAdminViewer({ id: 'admin', name: `HMSI Admin · ${previewRole === 'worker' ? 'Worker view' : 'Volunteer view'}`, email: adminResult.email || 'admin', role: previewRole, avatar: '/logo.png', bio: 'Administrator preview of the HMSI role workspace.' });
-        } else if (memberResult.authenticated && memberResult.member) {
-          setMemberViewer({ id: memberResult.member.holder_id, name: memberResult.member.holder_name, email: memberResult.member.holder_email, role: memberResult.member.holder_role, avatar: '/logo.png', bio: 'Approved HMSI member.' });
+          const previewRole = pathname === '/worker-dashboard' ? 'worker' : 'volunteer';
+          setAdminViewer({ id: 'admin', name: `HMSI Admin · ${previewRole === 'worker' ? 'Worker view' : 'Volunteer view'}`, email: adminResult.email || 'admin', role: 'admin', previewRole, avatar: '/logo.png', bio: 'Administrator preview of the HMSI role workspace.' });
+          setMemberViewer(null);
+        } else {
+          setAdminViewer(null);
+          if (!user && memberResult?.authenticated && memberResult.member) {
+            setMemberViewer({ id: memberResult.member.holder_id, name: memberResult.member.holder_name, email: memberResult.member.holder_email, role: memberResult.member.holder_role, avatar: '/logo.png', bio: 'Approved HMSI member.' });
+          } else if (user || memberResult) {
+            setMemberViewer(null);
+          }
         }
       })
-      .catch(() => undefined)
-      .finally(() => setAdminCheckLoading(false));
-  }, [authLoading, user]);
+      .catch(() => { if (active) setAdminViewer(null); })
+      .finally(() => { if (active) setAdminCheckLoading(false); });
+    return () => { active = false; };
+  }, [authLoading, user, pathname]);
 
   useEffect(() => {
     if (authLoading || adminCheckLoading) return;
@@ -108,6 +119,9 @@ export default function DashboardContent() {
     );
   }
 
+  const isAdmin = viewer.role === 'admin';
+  const workspaceRole = isAdmin ? (viewer.previewRole === 'worker' ? 'worker' : 'volunteer') : viewer.role;
+
   if (viewer.role === 'worker' && viewer.email !== 'admin') {
     return <PortalTasksContent expectedRole="worker" />;
   }
@@ -116,8 +130,10 @@ export default function DashboardContent() {
     return <PortalTasksContent expectedRole="volunteer" />;
   }
 
-  if (viewer.role === 'worker') {
-    return <div className="min-h-screen bg-[#f6f4ef] text-[#17221e]"><HmsiRoomFlashPlacements /><header className="flex items-center justify-between border-b border-[#d9d6ce] bg-white px-5 py-4 sm:px-8"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">HMSI restricted workspace</p><p className="mt-1 text-sm font-bold">{viewer.name}</p></div><div className="flex items-center gap-2"><Link href="/portal/submissions" className="rounded-full bg-[#e9f0e9] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">File submissions</Link><button onClick={async () => { await fetch('/api/worker/session', { method: 'DELETE' }); await fetch('/api/member/session', { method: 'DELETE' }); logout(); }} className="rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600">Sign out</button></div></header><div className="mx-auto max-w-4xl px-5 pt-8 sm:px-8"><HmsiIdCardPanel /><WorkspaceOpportunities viewerRole="worker" /><WorkerRoomContributorStudio /></div><WorkerAssistantPanel /></div>;
+  // Keep the dedicated worker workspace for the admin worker preview. The shared
+  // dashboard below exposes every room to administrators.
+  if (workspaceRole === 'worker') {
+    return <div className="min-h-screen bg-[#f6f4ef] text-[#17221e]"><HmsiRoomFlashPlacements /><header className="flex items-center justify-between border-b border-[#d9d6ce] bg-white px-5 py-4 sm:px-8"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">HMSI restricted workspace</p><p className="mt-1 text-sm font-bold">{viewer.name}</p></div><div className="flex items-center gap-2">{isAdmin ? <Link href="/hmsi-control" className="rounded-full bg-[#1e5b49] px-4 py-2 text-xs font-black uppercase tracking-widest text-white">Admin dashboard</Link> : <Link href="/portal/submissions" className="rounded-full bg-[#e9f0e9] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">File submissions</Link>}<button onClick={async () => { if (isAdmin) { await fetch('/api/admin/session', { method: 'DELETE' }); router.push('/hmsi-control'); return; } await fetch('/api/worker/session', { method: 'DELETE' }); await fetch('/api/member/session', { method: 'DELETE' }); logout(); }} className="rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600">Sign out</button></div></header><div className="mx-auto max-w-4xl px-5 pt-8 sm:px-8"><HmsiIdCardPanel />{isAdmin && <nav aria-label="Administrator room access" className="mb-5 flex flex-wrap gap-2"><Link href="/volunteer-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Volunteer room</Link><Link href="/worker-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Worker room</Link><Link href="/member-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Member room</Link></nav>}<WorkspaceOpportunities viewerRole="worker" /><WorkerRoomContributorStudio /></div><WorkerAssistantPanel /></div>;
   }
 
   // MemberWorkspace only works with an activated ID card; password sign-ins use the portal task view.
@@ -283,7 +299,8 @@ export default function DashboardContent() {
       {selectedProfile && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#17221e]/40 p-4" onClick={() => setSelectedProfile(null)}><section onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#d9d6ce] bg-white p-6 shadow-2xl"><div className="flex items-start justify-between"><div className="flex items-center gap-4"><div className="relative h-16 w-16 overflow-hidden rounded-full border-2 border-[#e1ad45]"><Image src={selectedProfile.avatar || '/images/outreach-4.png'} alt={selectedProfile.name} fill className="object-cover" /></div><div><h2 className="text-xl font-black">{selectedProfile.name}</h2><p className="text-xs font-black uppercase tracking-widest text-[#b56b3b]">{selectedProfile.role}</p></div></div><button onClick={() => setSelectedProfile(null)} className="rounded-full p-2 text-[#66716a] hover:bg-[#f6f4ef]" aria-label="Close profile"><X size={18} /></button></div><div className="mt-6 rounded-2xl bg-[#f6f4ef] p-4"><h3 className="text-xs font-black uppercase tracking-widest text-[#b56b3b]">Registration details</h3><dl className="mt-3 space-y-2 text-sm"><div className="flex justify-between gap-4"><dt className="font-bold text-[#66716a]">Email</dt><dd className="text-right">{selectedProfile.email}</dd></div><div className="flex justify-between gap-4"><dt className="font-bold text-[#66716a]">Role</dt><dd className="capitalize">{selectedProfile.role}</dd></div><div><dt className="font-bold text-[#66716a]">About</dt><dd className="mt-1">{selectedProfile.bio}</dd></div>{selectedProfile.latestRegistration && <div><dt className="font-bold text-[#66716a]">Latest registration/update</dt><dd className="mt-1">{new Date(selectedProfile.latestRegistration.timestamp).toLocaleDateString()} — {selectedProfile.latestRegistration.content}</dd></div>}</dl></div><div className="mt-6"><h3 className="text-xs font-black uppercase tracking-widest text-[#b56b3b]">Upcoming events</h3><div className="mt-3 space-y-3">{upcomingEvents.map((event) => <button key={event.id} onClick={() => setNotice(`${event.title} selected — ${event.location}.`)} className="w-full rounded-2xl border border-[#d9d6ce] p-4 text-left hover:border-[#1e5b49] hover:bg-[#e9f0e9]"><div className="flex items-center justify-between gap-3"><span className="font-black">{event.title}</span><Calendar size={16} className="shrink-0 text-[#1e5b49]" /></div><p className="mt-1 text-xs font-bold text-[#b56b3b]">{new Date(event.date).toLocaleString()} · {event.location}</p><p className="mt-2 text-sm text-[#66716a]">{event.description}</p></button>)}</div></div><Link href="/opportunities" onClick={() => setSelectedProfile(null)} className="mt-6 block rounded-full bg-[#1e5b49] px-4 py-3 text-center text-xs font-black uppercase tracking-widest text-white">Volunteer opportunities</Link></section></div>}
 
       <main className="max-w-7xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] gap-8">
-        <div className="lg:col-span-3 rounded-3xl border border-[#d9d6ce] bg-white p-5"><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">{viewer.role === 'worker' ? 'Worker coordination workspace' : 'Volunteer community workspace'}</p><h2 className="mt-2 text-2xl font-black">{viewer.role === 'worker' ? 'Assignments, worker posts, and field coordination' : 'Volunteer opportunities, community posts, and collaboration'}</h2><p className="mt-2 text-sm text-[#66716a]">Use the message icon to open the {viewer.role === 'worker' ? 'worker room' : 'volunteer room'}, or choose an opportunity to apply.</p></div>
+        <div className="lg:col-span-3 rounded-3xl border border-[#d9d6ce] bg-white p-5"><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">{workspaceRole === 'worker' ? 'Worker coordination workspace' : 'Volunteer community workspace'}</p><h2 className="mt-2 text-2xl font-black">{workspaceRole === 'worker' ? 'Assignments, worker posts, and field coordination' : 'Volunteer opportunities, community posts, and collaboration'}</h2><p className="mt-2 text-sm text-[#66716a]">{isAdmin ? 'Use the room links to open the volunteer, worker, or member room as an administrator, or choose an opportunity to apply.' : `Use the room links to open your ${workspaceRole} room, or choose an opportunity to apply.`}</p></div>
+        {isAdmin && <nav aria-label="Administrator room access" className="lg:col-span-3 flex flex-wrap gap-2 lg:hidden"><Link href="/volunteer-room" className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-xs font-black text-[#1e5b49]">Volunteer room</Link><Link href="/worker-room" className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-xs font-black text-[#1e5b49]">Worker room</Link><Link href="/member-room" className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-xs font-black text-[#1e5b49]">Member room</Link></nav>}
         {notice && <div className="lg:col-span-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700" role="status">{notice}</div>}
         <div className="lg:col-span-3"><HmsiIdCardPanel /></div><div className="lg:col-span-3"><WorkspaceOpportunities viewerRole="volunteer" /></div>
         {viewer.role === 'worker' && <div className="lg:col-span-3"><WorkerOperationsPanel /></div>}
@@ -312,6 +329,7 @@ export default function DashboardContent() {
                   <MessageSquare size={20} /> Volunteer room
                 </Link>
                 {(viewer.role === 'worker' || viewer.role === 'admin') && <Link href="/worker-room" className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-[#66716a] transition-colors hover:bg-[#f6f4ef]"><MessageSquare size={20} /> Worker room</Link>}
+                {viewer.role === 'admin' && <Link href="/member-room" className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-[#66716a] transition-colors hover:bg-[#f6f4ef]"><MessageSquare size={20} /> Member room</Link>}
               </li>
             </ul>
           </nav>

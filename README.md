@@ -111,11 +111,11 @@ Approved workers can use `/worker-dashboard` and `/worker-room`. Worker submissi
 
 ### Role rooms and moderation
 
-`/worker-room`, `/volunteer-room`, and `/member-room` are separate message rooms, stored in `role_room_messages`. Only active users with the matching role can read or post, and the server checks this on every request. A user who is suspended cannot post from that moment, but may be able to read a room for up to a minute. Rooms show plain messages; they have no comments or likes.
+`/worker-room`, `/volunteer-room`, and `/member-room` are separate message rooms, stored in `role_room_messages`. Only active users with the matching role can read or post, and the server checks this on every request. A user who is suspended cannot post from that moment, but may be able to read a room for up to a minute. Rooms show plain messages; they have no comments or likes. Authenticated administrators can also open all three rooms from the admin dashboard and post as **HMSI Admin**; the server validates the separate admin session on every request.
 
 - **Posting limits:** each person can post 3 messages a minute and 30 an hour. Repeating the same message within an hour is refused.
-- **Reports:** anyone in a room can report a message in it, with a reason.
-- **Moderation:** administrators can read all three rooms under **Moderation** in `/hmsi-control`, remove any message, and dismiss reports. Each removal keeps a private copy of the message with the administrator and time.
+- **Reports:** active role users in a room can report a message in it, with a reason. Administrators use the moderation tools instead of reporting messages.
+- **Moderation:** administrators can read all three rooms under **Moderation** in `/hmsi-control` or through their admin room links, remove any message, and dismiss reports. Each removal keeps a private copy of the message with the administrator and time.
 
 Reports and removals need [`supabase/role_room_moderation_patch.sql`](supabase/role_room_moderation_patch.sql). The older `community_posts`, `community_comments`, and `community_likes` tables are no longer used by the website; their existing records are kept.
 

@@ -1,17 +1,43 @@
 import { NextResponse } from 'next/server';
-import { getPortalIdentity, type PortalRole } from './portalAuth';
+import { getAdminEmailFromCookie } from './adminSession';
+import { getPortalIdentity, type PortalIdentity, type PortalRole } from './portalAuth';
+import { ADMIN_ROOM_ACCESS_HEADER, ADMIN_ROOM_ACCESS_VALUE } from './roomAccess';
 
 export const ROOM_ROLES: PortalRole[] = ['worker', 'volunteer', 'member'];
 export const ROOM_MESSAGE_LIMIT = 2000;
 /** Administrators sign in without a Supabase Auth account, so their room posts use the nil UUID as author. */
 export const ADMIN_ROOM_AUTHOR_ID = '00000000-0000-0000-0000-000000000000';
 
+export type RoleRoomIdentity = Pick<PortalIdentity, 'authUserId' | 'name'>;
+export type RoleRoomAccess = {
+  role: PortalRole;
+  isAdmin: boolean;
+  identity: RoleRoomIdentity;
+  adminEmail?: string;
+};
+
 export function isRoomRole(value: unknown): value is PortalRole { return ROOM_ROLES.includes(value as PortalRole); }
 
-export async function authorizeRoleRoom(request: Request, rawRole: string, options?: { allowCached?: boolean }) {
+export async function authorizeRoleRoom(request: Request, rawRole: string, options?: { allowCached?: boolean }): Promise<RoleRoomAccess | { error: NextResponse }> {
   if (!isRoomRole(rawRole)) return { error: NextResponse.json({ error: 'Room not found.' }, { status: 404 }) };
+
+  // The administrator session is separate from Supabase Auth. Validate its signature on
+  // the server instead of accepting a role or email supplied by the browser.
+  const adminEmail = getAdminEmailFromCookie(request.headers.get('cookie'));
+  if (adminEmail) return {
+    role: rawRole,
+    isAdmin: true,
+    adminEmail,
+    identity: { authUserId: ADMIN_ROOM_AUTHOR_ID, name: 'HMSI Admin' },
+  };
+  // An admin room UI must never silently become a portal-user room when its admin
+  // cookie expires. The header only selects this fail-closed path; it grants no access.
+  if (request.headers.get(ADMIN_ROOM_ACCESS_HEADER) === ADMIN_ROOM_ACCESS_VALUE) {
+    return { error: NextResponse.json({ error: 'Administrator sign-in is required.' }, { status: 401 }) };
+  }
+
   const identity = await getPortalIdentity(request, options);
   if (!identity) return { error: NextResponse.json({ error: 'Portal sign-in is required.' }, { status: 401 }) };
   if (identity.role !== rawRole) return { error: NextResponse.json({ error: 'This room is restricted to the matching active HMSI role.' }, { status: 403 }) };
-  return { identity, role: rawRole };
+  return { identity, role: rawRole, isAdmin: false };
 }
