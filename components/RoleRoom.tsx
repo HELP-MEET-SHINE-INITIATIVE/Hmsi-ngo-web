@@ -6,7 +6,11 @@ import { portalFetch } from '../lib/portalFetch';
 import { ADMIN_ROOM_ACCESS_HEADER, ADMIN_ROOM_ACCESS_VALUE } from '../lib/roomAccess';
 
 type Role = 'worker' | 'volunteer' | 'member';
-type Message = { id: string; author_name: string; content: string; created_at: string };
+type Badge = 'admin' | 'worker' | 'volunteer' | 'member';
+type Message = { id: string; author_name: string; content: string; created_at: string; author_badge?: Badge };
+type MyReport = { id: string; status: 'pending' | 'removed' | 'dismissed'; reason: string; created_at: string; reviewed_at: string | null };
+const badgeLabel: Record<Badge, string> = { admin: 'HMSI Admin', worker: 'Worker', volunteer: 'Volunteer', member: 'Member' };
+const outcomeLabel: Record<MyReport['status'], string> = { pending: 'Under review', removed: 'Reviewed: the message was removed', dismissed: 'Reviewed: no action was needed' };
 const title: Record<Role, string> = { worker: 'Worker Operations & Daily Activities', volunteer: 'Volunteer Community Room', member: 'HMSI Member Lounge' };
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -21,6 +25,7 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [reporting, setReporting] = useState(false);
+  const [reports, setReports] = useState<MyReport[]>([]);
 
   const roomFetch = useCallback((url: string, init: RequestInit = {}) => {
     if (!isAdmin) return portalFetch(url, init);
@@ -35,7 +40,12 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The room is unavailable.');
     setMessages(data.messages || []); setLoadError('');
-  }, [role, roomFetch]);
+    if (!isAdmin) {
+      // Report outcomes are shown to the reporter only; reviewer and reported-person details are not returned.
+      const reportResponse = await roomFetch(`/api/portal/rooms/${role}/reports`).catch(() => null);
+      if (reportResponse?.ok) setReports((await reportResponse.json()).reports || []);
+    }
+  }, [role, roomFetch, isAdmin]);
 
   useEffect(() => {
     if (signedOut) return;
@@ -65,7 +75,7 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
       if (response.status === 401) { setSignedOut(true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The report could not be sent.');
-      setReportingId(null); setReason(''); setNotice('Thank you. HMSI administrators will review this message.');
+      setReportingId(null); setReason(''); setNotice('Thank you. HMSI administrators will review this message and the outcome will appear under Your reports.'); void load().catch(() => undefined);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The report could not be sent.'); } finally { setReporting(false); }
   }
 
@@ -80,6 +90,15 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
           </div>
           {isAdmin ? <Link href="/hmsi-control?view=moderation" className="inline-flex shrink-0 self-start rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">Admin moderation</Link> : <Link href="/portal" className="inline-flex shrink-0 self-start rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">My workspace</Link>}
         </div>
+        <section aria-label="Room conduct charter" className="mt-6 rounded-3xl border border-[#e1ad45]/40 bg-[#fff8e8] p-5 text-sm leading-6 text-[#17221e]">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">Room conduct</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Be respectful and keep messages relevant to HMSI work.</li>
+            <li>Do not share donor, beneficiary, staff, or volunteer personal details, or any passwords or keys.</li>
+            <li>Use Report on any message that breaks these rules. HMSI administrators review every report.</li>
+            <li>For safeguarding concerns about a child or vulnerable person, use the <Link href="/safeguarding" className="font-black underline">safeguarding</Link> page instead of this room.</li>
+          </ul>
+        </section>
         {signedOut && <p role="alert" className="mt-5 rounded-2xl border border-[#e1ad45]/40 bg-[#fff8e8] p-4 text-sm text-[#7a5b16]">Your session has ended. <Link href={isAdmin ? '/hmsi-control' : '/login'} className="font-black underline">{isAdmin ? 'Sign in to admin control' : 'Sign in again'}</Link> to keep using this room.</p>}
         {!signedOut && (error || loadError) && <p role="alert" className="mt-5 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error || loadError}</p>}
         {notice && <p role="status" className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">{notice}</p>}
@@ -87,7 +106,10 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
           {messages.length === 0 ? <p className="text-sm text-[#66716a]">No messages have been posted yet.</p> : messages.map((message) => (
             <article key={message.id} className="border-b border-[#ece8df] pb-3 last:border-0">
               <div className="flex items-start justify-between gap-3">
-                <strong className="min-w-0 text-sm wrap-anywhere">{message.author_name}</strong>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <strong className="min-w-0 text-sm wrap-anywhere">{message.author_name}</strong>
+                  {message.author_badge && <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ${message.author_badge === 'admin' ? 'bg-[#1e5b49] text-white' : 'bg-[#e9f0e9] text-[#1e5b49]'}`}>{badgeLabel[message.author_badge]}</span>}
+                </div>
                 {!isAdmin && <button type="button" disabled={signedOut} onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReason(''); }} aria-expanded={reportingId === message.id} aria-label={`Report message from ${message.author_name}`} className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-[#66716a] underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50">{reportingId === message.id ? 'Cancel' : 'Report'}</button>}
               </div>
               <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-6">{message.content}</p>
@@ -102,6 +124,19 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
             </article>
           ))}
         </section>
+        {!isAdmin && reports.length > 0 && (
+          <section aria-label="Your report outcomes" className="mt-5 rounded-3xl border border-[#d9d6ce] bg-white p-5">
+            <p className="text-sm font-black">Your reports</p>
+            <ul className="mt-3 space-y-2 text-sm">
+              {reports.map((report) => (
+                <li key={report.id} className="rounded-2xl bg-[#f6f4ef] p-3">
+                  <span className="font-black">{outcomeLabel[report.status]}</span>
+                  <span className="block text-xs text-[#66716a]">Reported {new Date(report.created_at).toLocaleString('en-NG')}{report.reviewed_at ? ` · reviewed ${new Date(report.reviewed_at).toLocaleString('en-NG')}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <form onSubmit={send} className="mt-5 rounded-3xl border border-[#d9d6ce] bg-white p-5">
           <label className="block text-sm font-black" htmlFor="room-message">{isAdmin ? 'Message as HMSI Admin' : 'Message'}</label>
           <textarea id="room-message" value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} rows={4} className="mt-2 w-full rounded-2xl border border-[#d9d6ce] p-3" placeholder={isAdmin ? 'Share an administrator update…' : 'Share a relevant daily update…'} />

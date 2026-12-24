@@ -41,3 +41,9 @@ export async function authorizeRoleRoom(request: Request, rawRole: string, optio
   if (identity.role !== rawRole) return { error: NextResponse.json({ error: 'This room is restricted to the matching active HMSI role.' }, { status: 403 }) };
   return { identity, role: rawRole, isAdmin: false };
 }
+
+export type RoomAuthorBadge = 'admin' | PortalRole;
+/** Badge shown next to a message author. Admin posts use the nil author ID; portal posts can only come from the room's own role. */
+export function authorBadge(authorAuthUserId: string, room: PortalRole): RoomAuthorBadge {
+  return authorAuthUserId === ADMIN_ROOM_AUTHOR_ID ? 'admin' : room;
+}
