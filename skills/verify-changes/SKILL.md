@@ -47,3 +47,4 @@ Measured on 2026-12-23 with the SEO change on top of `ac4b57e`, with Node 22.22.
 - The project targets Node 24.x (`package.json`, CI, README). `CONTRIBUTING.md` still says 20.x.
 - Use npm with `package-lock.json`, as CI does. A `pnpm-lock.yaml` is also committed.
 - `npm ci` reported 13 vulnerabilities, including 2 critical, while the production-only audit found none. They are in development tools.
+- Before opening a pull request, stage all intended files, run `git diff --cached --check`, commit on the current branch, and push that branch explicitly with `git push origin <current-branch>`. Use `gh pr list --head <current-branch> --state open` to avoid duplicates, then `gh pr create --base main --head <current-branch>`. Run `gh pr checks <number> --watch` to verify GitHub checks rather than assuming local tests cover CI.
