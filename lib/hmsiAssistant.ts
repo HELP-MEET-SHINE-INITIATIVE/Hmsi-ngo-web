@@ -137,6 +137,13 @@ export class GeminiServiceError extends Error {
 
 const LOG_ERROR_MAX = 300;
 
+function sanitizeUpstreamMessage(message: string) {
+  const key = getGeminiApiKey();
+  let text = message;
+  if (key) text = text.split(key).join('[redacted]');
+  return text.replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
 async function geminiRequest(input: { prompt: string; structuredOutputSchema?: Record<string, unknown> }) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) throw new GeminiServiceError('GEMINI_API_KEY is not configured on the HMSI server.', 503);
