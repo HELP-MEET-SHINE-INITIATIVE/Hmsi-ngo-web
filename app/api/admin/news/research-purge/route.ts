@@ -6,7 +6,7 @@ import { recordAssistantAudit } from '../../../../../lib/hmsiAssistant';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-export const PURGE_CONFIRMATION = 'DELETE_AI_GENERATED_NEWS';
+const PURGE_CONFIRMATION = 'DELETE_AI_GENERATED_NEWS';
 const BATCH_SIZE = 100;
 const MAX_BATCHES = 200;
 // Statuses that are not live on the public site. Published items are only included when explicitly requested.
@@ -17,7 +17,7 @@ function responseError(message: string, status = 400) {
 }
 
 // "AI-generated" = drafts created by the research pipeline or by the operator assistant.
-export const AI_GENERATED_FILTER = 'research_task_id.not.is.null,source_name.eq."HMSI Assistant research"';
+const AI_GENERATED_FILTER = 'research_task_id.not.is.null,source_name.eq."HMSI Assistant research"';
 
 type Options = { includePublished: boolean; createdBefore: string | null };
 
