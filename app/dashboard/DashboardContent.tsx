@@ -12,7 +12,6 @@ import FeaturedStoryStudio from '../../components/FeaturedStoryStudio';
 import NewsroomStudio from '../../components/NewsroomStudio';
 import WorkerOperationsPanel from '../../components/WorkerOperationsPanel';
 import WorkerAssistantPanel from '../../components/WorkerAssistantPanel';
-import WorkspaceOpportunities from '../../components/WorkspaceOpportunities';
 import WorkerRoomContributorStudio from '../../components/WorkerRoomContributorStudio';
 import HmsiRoomFlashPlacements from '../../components/HmsiRoomFlashPlacements';
 import HmsiIdCardPanel from '../../components/HmsiIdCardPanel';
@@ -133,7 +132,7 @@ export default function DashboardContent() {
   // Keep the dedicated worker workspace for the admin worker preview. The shared
   // dashboard below exposes every room to administrators.
   if (workspaceRole === 'worker') {
-    return <div className="min-h-screen bg-[#f6f4ef] text-[#17221e]"><HmsiRoomFlashPlacements /><header className="flex items-center justify-between border-b border-[#d9d6ce] bg-white px-5 py-4 sm:px-8"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">HMSI restricted workspace</p><p className="mt-1 text-sm font-bold">{viewer.name}</p></div><div className="flex items-center gap-2">{isAdmin ? <Link href="/hmsi-control" className="rounded-full bg-[#1e5b49] px-4 py-2 text-xs font-black uppercase tracking-widest text-white">Admin dashboard</Link> : <Link href="/portal/submissions" className="rounded-full bg-[#e9f0e9] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">File submissions</Link>}<button onClick={async () => { if (isAdmin) { await fetch('/api/admin/session', { method: 'DELETE' }); router.push('/hmsi-control'); return; } await fetch('/api/worker/session', { method: 'DELETE' }); await fetch('/api/member/session', { method: 'DELETE' }); logout(); }} className="rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600">Sign out</button></div></header><div className="mx-auto max-w-4xl px-5 pt-8 sm:px-8"><HmsiIdCardPanel />{isAdmin && <nav aria-label="Administrator room access" className="mb-5 flex flex-wrap gap-2"><Link href="/volunteer-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Volunteer room</Link><Link href="/worker-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Worker room</Link><Link href="/member-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Member room</Link></nav>}<WorkspaceOpportunities viewerRole="worker" /><WorkerRoomContributorStudio /></div><WorkerAssistantPanel /></div>;
+    return <div className="min-h-screen bg-[#f6f4ef] text-[#17221e]"><HmsiRoomFlashPlacements /><header className="flex items-center justify-between border-b border-[#d9d6ce] bg-white px-5 py-4 sm:px-8"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">HMSI restricted workspace</p><p className="mt-1 text-sm font-bold">{viewer.name}</p></div><div className="flex items-center gap-2">{isAdmin ? <Link href="/hmsi-control" className="rounded-full bg-[#1e5b49] px-4 py-2 text-xs font-black uppercase tracking-widest text-white">Admin dashboard</Link> : <Link href="/portal/submissions" className="rounded-full bg-[#e9f0e9] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">File submissions</Link>}<button onClick={async () => { if (isAdmin) { await fetch('/api/admin/session', { method: 'DELETE' }); router.push('/hmsi-control'); return; } await fetch('/api/worker/session', { method: 'DELETE' }); await fetch('/api/member/session', { method: 'DELETE' }); logout(); }} className="rounded-full border border-red-200 px-4 py-2 text-xs font-black uppercase tracking-widest text-red-600">Sign out</button></div></header><div className="mx-auto max-w-4xl px-5 pt-8 sm:px-8"><HmsiIdCardPanel />{isAdmin && <nav aria-label="Administrator room access" className="mb-5 flex flex-wrap gap-2"><Link href="/volunteer-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Volunteer room</Link><Link href="/worker-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Worker room</Link><Link href="/member-room" className="rounded-full border border-[#d9d6ce] px-4 py-2 text-xs font-black text-[#1e5b49]">Member room</Link></nav>}<WorkerRoomContributorStudio /></div><WorkerAssistantPanel /></div>;
   }
 
   // MemberWorkspace only works with an activated ID card; password sign-ins use the portal task view.
@@ -285,7 +284,6 @@ export default function DashboardContent() {
                 ) : (
                   <button onClick={() => { setActivePanel(null); setNotice('You are up to date with the HMSI community feed.'); }} className="w-full rounded-2xl bg-[#f6f4ef] p-4 text-left text-sm hover:bg-[#e9f0e9]">You are up to date with the HMSI community feed.</button>
                 )}
-                <Link href="/opportunities" onClick={() => setActivePanel(null)} className="block rounded-2xl bg-[#f6f4ef] p-4 text-sm hover:bg-[#e9f0e9]">View volunteer opportunities</Link>
               </div>
             )}
             {activePanel === 'messages' && ((viewer.role === 'worker' || viewer.role === 'admin') ? <MessageInbox viewer={viewer.role === 'admin' ? { role: 'admin' } : { email: viewer.email, role: 'worker' }} compact onUnreadChange={setMessageUnreadCount} /> : <p className="mt-5 text-sm text-[#66716a]">Messages are available to approved workers and administrators.</p>)}
@@ -302,7 +300,7 @@ export default function DashboardContent() {
         <div className="lg:col-span-3 rounded-3xl border border-[#d9d6ce] bg-white p-5"><p className="text-xs font-black uppercase tracking-[0.18em] text-[#b56b3b]">{workspaceRole === 'worker' ? 'Worker coordination workspace' : 'Volunteer community workspace'}</p><h2 className="mt-2 text-2xl font-black">{workspaceRole === 'worker' ? 'Assignments, worker posts, and field coordination' : 'Volunteer opportunities, community posts, and collaboration'}</h2><p className="mt-2 text-sm text-[#66716a]">{isAdmin ? 'Use the room links to open the volunteer, worker, or member room as an administrator, or choose an opportunity to apply.' : `Use the room links to open your ${workspaceRole} room, or choose an opportunity to apply.`}</p></div>
         {isAdmin && <nav aria-label="Administrator room access" className="lg:col-span-3 flex flex-wrap gap-2 lg:hidden"><Link href="/volunteer-room" className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-xs font-black text-[#1e5b49]">Volunteer room</Link><Link href="/worker-room" className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-xs font-black text-[#1e5b49]">Worker room</Link><Link href="/member-room" className="rounded-full border border-[#d9d6ce] bg-white px-4 py-2 text-xs font-black text-[#1e5b49]">Member room</Link></nav>}
         {notice && <div className="lg:col-span-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700" role="status">{notice}</div>}
-        <div className="lg:col-span-3"><HmsiIdCardPanel /></div><div className="lg:col-span-3"><WorkspaceOpportunities viewerRole="volunteer" /></div>
+        <div className="lg:col-span-3"><HmsiIdCardPanel /></div>
         {viewer.role === 'worker' && <div className="lg:col-span-3"><WorkerOperationsPanel /></div>}
         {/* Left Sidebar */}
         <aside className="hidden lg:block space-y-6">
@@ -321,9 +319,6 @@ export default function DashboardContent() {
               <li>
                 <Link href="/fundraise" className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f6f4ef] text-[#66716a] font-bold text-sm transition-colors">
                   <Users size={20} /> Fundraising
-                </Link>
-                <Link href="/opportunities" className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f6f4ef] text-[#66716a] font-bold text-sm transition-colors">
-                  <Users size={20} /> Opportunities
                 </Link>
                 <Link href="/volunteer-room" className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f6f4ef] text-[#66716a] font-bold text-sm transition-colors">
                   <MessageSquare size={20} /> Volunteer room
