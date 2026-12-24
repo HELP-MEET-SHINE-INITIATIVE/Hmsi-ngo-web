@@ -47,3 +47,13 @@ export type RoomAuthorBadge = 'admin' | PortalRole;
 export function authorBadge(authorAuthUserId: string, room: PortalRole): RoomAuthorBadge {
   return authorAuthUserId === ADMIN_ROOM_AUTHOR_ID ? 'admin' : room;
 }
+
+export const ROOM_TOPICS = [
+  { id: 'general', label: 'General' },
+  { id: 'field_teams', label: 'Field teams' },
+  { id: 'training', label: 'Training' },
+  { id: 'questions', label: 'Questions' },
+] as const;
+export type RoomTopic = (typeof ROOM_TOPICS)[number]['id'];
+export const ROOM_PIN_LIMIT = 5;
+export function isRoomTopic(value: unknown): value is RoomTopic { return ROOM_TOPICS.some((topic) => topic.id === value); }

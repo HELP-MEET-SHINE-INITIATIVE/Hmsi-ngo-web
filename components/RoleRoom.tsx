@@ -7,7 +7,10 @@ import { ADMIN_ROOM_ACCESS_HEADER, ADMIN_ROOM_ACCESS_VALUE } from '../lib/roomAc
 
 type Role = 'worker' | 'volunteer' | 'member';
 type Badge = 'admin' | 'worker' | 'volunteer' | 'member';
-type Message = { id: string; author_name: string; content: string; created_at: string; author_badge?: Badge };
+type Message = { id: string; author_name: string; content: string; created_at: string; topic: string; pinned: boolean; author_badge?: Badge };
+// Keep in step with ROOM_TOPICS in lib/roleRooms.ts (that module is server-only).
+const topics: Array<{ id: string; label: string }> = [{ id: 'general', label: 'General' }, { id: 'field_teams', label: 'Field teams' }, { id: 'training', label: 'Training' }, { id: 'questions', label: 'Questions' }];
+const topicLabel: Record<string, string> = Object.fromEntries(topics.map((topic) => [topic.id, topic.label]));
 type MyReport = { id: string; status: 'pending' | 'removed' | 'dismissed'; reason: string; created_at: string; reviewed_at: string | null };
 const badgeLabel: Record<Badge, string> = { admin: 'HMSI Admin', worker: 'Worker', volunteer: 'Volunteer', member: 'Member' };
 const outcomeLabel: Record<MyReport['status'], string> = { pending: 'Under review', removed: 'Reviewed: the message was removed', dismissed: 'Reviewed: no action was needed' };
@@ -26,6 +29,10 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
   const [reason, setReason] = useState('');
   const [reporting, setReporting] = useState(false);
   const [reports, setReports] = useState<MyReport[]>([]);
+  const [pinned, setPinned] = useState<Message[]>([]);
+  const [topicFilter, setTopicFilter] = useState('all');
+  const [composeTopic, setComposeTopic] = useState('general');
+  const visibleMessages = topicFilter === 'all' ? messages : messages.filter((message) => message.topic === topicFilter);
 
   const roomFetch = useCallback((url: string, init: RequestInit = {}) => {
     if (!isAdmin) return portalFetch(url, init);
@@ -39,7 +46,7 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
     if (response.status === 401) { setSignedOut(true); return; }
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The room is unavailable.');
-    setMessages(data.messages || []); setLoadError('');
+    setMessages(data.messages || []); setPinned(data.pinned || []); setLoadError('');
     if (!isAdmin) {
       // Report outcomes are shown to the reporter only; reviewer and reported-person details are not returned.
       const reportResponse = await roomFetch(`/api/portal/rooms/${role}/reports`).catch(() => null);
@@ -59,12 +66,21 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
     if (!content.trim()) return;
     setSending(true); setError(''); setNotice('');
     try {
-      const response = await roomFetch(`/api/portal/rooms/${role}`, post({ content }));
+      const response = await roomFetch(`/api/portal/rooms/${role}`, post({ content, topic: composeTopic }));
       if (response.status === 401) { setSignedOut(true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The message could not be sent.');
       setMessages((current) => [...current, data.message]); setContent('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The message could not be sent.'); } finally { setSending(false); }
+  }
+
+  async function setPin(message: Message, pin: boolean) {
+    setError(''); setNotice('');
+    const response = await roomFetch(`/api/portal/rooms/${role}/pins`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId: message.id, pinned: pin }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { setError(data.error || 'The notice could not be updated.'); return; }
+    setNotice(pin ? 'Notice pinned at the top of the room.' : 'Notice unpinned.');
+    await load().catch(() => undefined);
   }
 
   async function report(event: FormEvent) {
@@ -102,18 +118,36 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
         {signedOut && <p role="alert" className="mt-5 rounded-2xl border border-[#e1ad45]/40 bg-[#fff8e8] p-4 text-sm text-[#7a5b16]">Your session has ended. <Link href={isAdmin ? '/hmsi-control' : '/login'} className="font-black underline">{isAdmin ? 'Sign in to admin control' : 'Sign in again'}</Link> to keep using this room.</p>}
         {!signedOut && (error || loadError) && <p role="alert" className="mt-5 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error || loadError}</p>}
         {notice && <p role="status" className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">{notice}</p>}
-        <section className="mt-8 space-y-3 rounded-3xl border border-[#d9d6ce] bg-white p-5">
-          {messages.length === 0 ? <p className="text-sm text-[#66716a]">No messages have been posted yet.</p> : messages.map((message) => (
+        {pinned.length > 0 && (
+          <section aria-label="Pinned announcements" className="mt-8 space-y-3 rounded-3xl border border-[#1e5b49]/30 bg-[#e9f0e9] p-5">
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-[#1e5b49]">Pinned announcements</p>
+            {pinned.map((message) => (
+              <article key={`pin-${message.id}`} className="rounded-2xl bg-white p-4">
+                <div className="flex items-start justify-between gap-3"><strong className="text-sm wrap-anywhere">{message.author_name}</strong>{isAdmin && <button type="button" onClick={() => void setPin(message, false)} className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-[#66716a] underline-offset-2 hover:underline">Unpin</button>}</div>
+                <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-6">{message.content}</p>
+                <time className="mt-2 block text-xs text-[#66716a]">{new Date(message.created_at).toLocaleString('en-NG')}</time>
+              </article>
+            ))}
+          </section>
+        )}
+        <div role="group" aria-label="Filter by topic" className="mt-8 flex flex-wrap gap-2">
+          {[{ id: 'all', label: 'All topics' }, ...topics].map((topic) => (
+            <button key={topic.id} type="button" aria-pressed={topicFilter === topic.id} onClick={() => setTopicFilter(topic.id)} className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-widest ${topicFilter === topic.id ? 'bg-[#1e5b49] text-white' : 'border border-[#d9d6ce] bg-white text-[#1e5b49]'}`}>{topic.label}</button>
+          ))}
+        </div>
+        <section className="mt-3 space-y-3 rounded-3xl border border-[#d9d6ce] bg-white p-5">
+          {visibleMessages.length === 0 ? <p className="text-sm text-[#66716a]">{messages.length === 0 ? 'No messages have been posted yet.' : 'No messages in this topic yet.'}</p> : visibleMessages.map((message) => (
             <article key={message.id} className="border-b border-[#ece8df] pb-3 last:border-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <strong className="min-w-0 text-sm wrap-anywhere">{message.author_name}</strong>
                   {message.author_badge && <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ${message.author_badge === 'admin' ? 'bg-[#1e5b49] text-white' : 'bg-[#e9f0e9] text-[#1e5b49]'}`}>{badgeLabel[message.author_badge]}</span>}
                 </div>
+                {isAdmin && <button type="button" onClick={() => void setPin(message, !message.pinned)} className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-[#1e5b49] underline-offset-2 hover:underline">{message.pinned ? 'Unpin' : 'Pin'}</button>}
                 {!isAdmin && <button type="button" disabled={signedOut} onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReason(''); }} aria-expanded={reportingId === message.id} aria-label={`Report message from ${message.author_name}`} className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-[#66716a] underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50">{reportingId === message.id ? 'Cancel' : 'Report'}</button>}
               </div>
               <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-6">{message.content}</p>
-              <time className="mt-2 block text-xs text-[#66716a]">{new Date(message.created_at).toLocaleString('en-NG')}</time>
+              <p className="mt-2 text-xs text-[#66716a]"><time>{new Date(message.created_at).toLocaleString('en-NG')}</time> · <span className="font-bold text-[#1e5b49]">{topicLabel[message.topic] || 'General'}</span></p>
               {!isAdmin && reportingId === message.id && (
                 <form onSubmit={report} className="mt-3 rounded-2xl bg-[#f6f4ef] p-4">
                   <label htmlFor="report-reason" className="block text-xs font-black">What is wrong with this message?</label>
@@ -139,6 +173,10 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
         )}
         <form onSubmit={send} className="mt-5 rounded-3xl border border-[#d9d6ce] bg-white p-5">
           <label className="block text-sm font-black" htmlFor="room-message">{isAdmin ? 'Message as HMSI Admin' : 'Message'}</label>
+          <label className="mt-3 block text-xs font-black" htmlFor="room-topic">Topic</label>
+          <select id="room-topic" value={composeTopic} onChange={(event) => setComposeTopic(event.target.value)} className="mt-2 rounded-xl border border-[#d9d6ce] bg-white p-2 text-sm">
+            {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.label}</option>)}
+          </select>
           <textarea id="room-message" value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} rows={4} className="mt-2 w-full rounded-2xl border border-[#d9d6ce] p-3" placeholder={isAdmin ? 'Share an administrator update…' : 'Share a relevant daily update…'} />
           <button disabled={sending || signedOut} className="mt-3 rounded-full bg-[#1e5b49] px-5 py-3 text-xs font-black uppercase tracking-widest text-white disabled:opacity-50">{sending ? 'Sending…' : isAdmin ? 'Post as HMSI Admin' : 'Send message'}</button>
         </form>
