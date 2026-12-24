@@ -53,6 +53,15 @@ export function fakeSupabase(tables: Record<string, Row[]>, users: Record<string
         const regex = new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 'i');
         return (filters.push((row) => regex.test(row[column])), query);
       },
+      or: (expression: string) => {
+        const conditions = expression.split(',').map((part) => part.split('.'));
+        filters.push((row) => conditions.some(([column, operator, ...value]) => {
+          if (operator === 'eq') return row[column] === value.join('.');
+          if (operator === 'ilike') return typeof row[column] === 'string' && row[column].toLowerCase() === value.join('.').toLowerCase();
+          throw new Error(`Unsupported fake Supabase OR operator: ${operator}`);
+        }));
+        return query;
+      },
       order: (column: string, options?: { ascending?: boolean }) => ((sort = [column, options?.ascending !== false]), query),
       limit: (count: number) => ((limit = count), query),
       single: () => ((single = true), query),

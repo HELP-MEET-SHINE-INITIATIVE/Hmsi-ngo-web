@@ -32,8 +32,8 @@ export function summarize(text: string, maxLength = 155) {
 }
 
 type PageMetadata = {
-  /** Without the brand: the root layout adds " | HMSI". */
-  title: string;
+  /** Without the brand for ordinary pages; an absolute title bypasses the root suffix. */
+  title: string | { absolute: string };
   description: string;
   path: string;
   image?: ShareImage;
@@ -46,7 +46,7 @@ type PageMetadata = {
  */
 export function pageMetadata({ title, description, path, image = DEFAULT_SHARE_IMAGE, article }: PageMetadata): Metadata {
   const url = `${SITE_URL}${path}`;
-  const shareTitle = `${title} | HMSI`;
+  const shareTitle = typeof title === 'string' ? `${title} | HMSI` : title.absolute;
   const shared = { title: shareTitle, description, url, siteName: SITE_NAME, locale: 'en_NG', images: [image] };
   return {
     title,

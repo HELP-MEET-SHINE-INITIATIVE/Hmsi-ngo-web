@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { getPortalIdentity } from '../../../../lib/portalAuth';
+import { SECURITY_BRIEFING_CATEGORY } from '../../../../lib/securityBriefing';
 
 export const runtime = 'nodejs';
 
 const PUBLISHER_ROLES = new Set(['community_publisher', 'humanitarian_activist', 'independent_field_reporter']);
-const CATEGORIES = new Set(['Field News', 'Emergency Relief', 'Local Impact', 'Opinion/Activism']);
+const CATEGORIES = new Set(['Field News', 'Emergency Relief', 'Local Impact', 'Opinion/Activism', SECURITY_BRIEFING_CATEGORY]);
 
 function text(value: unknown, maxLength: number) { return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''; }
 function safeHttpsUrl(value: unknown) {

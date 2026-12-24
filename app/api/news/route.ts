@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, hasSupabaseConfig } from '../../../lib/supabaseAdmin';
 import { getNewsletterViewer, getNewsletterViewerPayload } from '../../../lib/newsletterAccess';
+import { SECURITY_BRIEFING_CATEGORY_FILTER, SECURITY_BRIEFING_QUERY } from '../../../lib/securityBriefing';
 
 export const runtime = 'nodejs';
 
@@ -28,8 +29,9 @@ export async function GET(request: Request) {
   const requestedId = cleanText(url.searchParams.get('id'), 80);
   const requestedLimit = Number(url.searchParams.get('limit'));
   const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : null;
-  // Public pages ask for scope=public so a signed-in administrator sees the same list as everyone else.
-  const viewer = url.searchParams.get('scope') === 'public' ? null : await getViewer(request, admin);
+  const securityBriefing = cleanText(url.searchParams.get('category'), 80).toLowerCase() === SECURITY_BRIEFING_QUERY;
+  // Public pages and the security feed must never expose editorial drafts, even to a signed-in visitor.
+  const viewer = securityBriefing || url.searchParams.get('scope') === 'public' ? null : await getViewer(request, admin);
   let query = admin
     .from('news_articles')
     .select(viewer ? EDITOR_COLUMNS : PUBLIC_COLUMNS)
@@ -38,6 +40,7 @@ export async function GET(request: Request) {
   if (requestedId) {
     query = query.eq('id', requestedId);
   }
+  if (securityBriefing) query = query.or(SECURITY_BRIEFING_CATEGORY_FILTER);
 
   if (!viewer) {
     // Public readers must see only explicitly published records. Approved-but-unpublished

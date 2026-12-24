@@ -83,6 +83,7 @@ The homepage includes an approved fundraiser flash, an approved featured-story f
 | `/stories/[id]` | Full featured-story reader with sharing and return navigation |
 | `/news` | Published newsroom articles |
 | `/news/[id]` | Full newsroom article reader |
+| `/security-briefing` | Published public security briefings and safeguarding guidance |
 | `/opportunities` | Public volunteer, worker, and shared-role opportunities |
 | `/volunteer` | Volunteer application path |
 | `/worker-apply` | Worker application-for-approval path |
@@ -331,6 +332,7 @@ Administrators can publish official content directly. Volunteer and worker submi
 | Featured stories | Published `featured_story_drafts` records | One item at a time, newest published first, two-minute rotation, 30-second live refresh |
 | Opportunities | Published opportunity records | One rotating opportunity flash when records exist |
 | News | Published newsroom articles | One rotating news flash when records exist |
+| Security Briefing | Published newsroom articles categorized as Security Briefing (including recognized security-update aliases) | Persistent shortcut and latest published briefing, refreshed every minute; the archive is at `/security-briefing` |
 
 The homepage featured-story section links to the live [`/stories`](app/stories/page.tsx) archive. Both **Explore field stories** and the featured card’s **Read full story** prompt are clickable. The archive includes both newly approved and previously approved stories, with every item linking to `/stories/[id]`.
 

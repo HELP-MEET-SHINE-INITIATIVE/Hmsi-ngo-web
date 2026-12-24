@@ -15,6 +15,7 @@ import FieldStoryFlash from "../components/FieldStoryFlash";
 import HomepageFeaturedStoryCard from "../components/HomepageFeaturedStoryCard";
 import HomepageFieldStoryFeed from "../components/HomepageFieldStoryFeed";
 import HomepageHelpCta from "../components/HomepageHelpCta";
+import SecurityBriefingFeed from "../components/SecurityBriefingFeed";
 import FundraisingGrowthHub from "../components/FundraisingGrowthHub";
 import MicroDonationFastTrack from "../components/MicroDonationFastTrack";
 import RecentSupportersTicker from "../components/RecentSupportersTicker";
@@ -236,9 +237,19 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-t from-[#17221e] via-transparent to-[#17221e]/30" />
         <div className="relative mx-auto flex min-h-[720px] max-w-[1440px] items-end px-5 pb-16 pt-36 sm:px-8 lg:min-h-[790px] lg:px-12 lg:pb-24 short-desktop:pt-28">
           <div className="@container w-full max-w-3xl">
-            <p className="mb-6 flex items-center gap-3 text-xs font-black uppercase tracking-[0.25em] text-[#e1ad45]">
-              <span className="h-px w-10 bg-[#e1ad45]" /> Humanitarian news & action
-            </p>
+            <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <p className="flex items-center gap-3 text-xs font-black uppercase tracking-[0.25em] text-[#e1ad45]">
+                <span className="h-px w-10 bg-[#e1ad45]" /> Humanitarian news & action
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href="/security-briefing" className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#e1ad45]/60 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-[#e1ad45] transition hover:border-white hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#17221e]">
+                  <ShieldCheck size={14} aria-hidden="true" /> Security Briefing <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+                <Link href="/briefings/nigeria-2026" className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#e1ad45] bg-[#e1ad45] px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-[#17221e] transition hover:border-white hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#17221e]">
+                  Nigeria 2026 Briefing <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
             {/* Fluid size: follows the column width so "Support community" stays on one line, and is capped by
                 screen height so short laptop screens keep the buttons close. */}
             <h1 className="text-balance text-[length:clamp(1.875rem,min(10cqi,10vh),5rem)] font-black leading-[0.98] tracking-[-0.045em]">
@@ -276,6 +287,7 @@ export default function Home() {
         </div>
       </section>
 
+      <SecurityBriefingFeed />
       <HomepageHelpCta />
       <OpportunityFlash />
       <HomepageVolunteerOpportunities />
