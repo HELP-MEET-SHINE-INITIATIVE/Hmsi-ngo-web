@@ -57,3 +57,9 @@ export const ROOM_TOPICS = [
 export type RoomTopic = (typeof ROOM_TOPICS)[number]['id'];
 export const ROOM_PIN_LIMIT = 5;
 export function isRoomTopic(value: unknown): value is RoomTopic { return ROOM_TOPICS.some((topic) => topic.id === value); }
+
+/** Best-effort audit record for pins and moderation decisions. The decision itself is already saved on the report or message. */
+export async function recordRoomAudit(admin: { from: (table: string) => any }, input: { room: string; action: 'notice_pinned' | 'notice_unpinned' | 'report_dismissed' | 'report_removed' | 'message_removed'; actorEmail: string; messageId?: string | null }) {
+  const result = await admin.from('role_room_audit_events').insert({ room_role: input.room, action: input.action, actor_email: input.actorEmail, message_id: input.messageId || null });
+  if (result?.error) console.warn('[Rooms] Audit event was not recorded:', result.error.message);
+}

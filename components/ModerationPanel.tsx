@@ -9,10 +9,13 @@ const roomLabel = (room: Room) => ROOMS.find((item) => item.id === room)?.label;
 const when = (value: string) => new Date(value).toLocaleString('en-NG');
 const pill = 'rounded-full px-3 py-2 text-[10px] font-black uppercase tracking-widest disabled:opacity-50';
 
+const AUDIT_LABELS: Record<string, string> = { notice_pinned: 'Notice pinned', notice_unpinned: 'Notice unpinned', report_dismissed: 'Report dismissed', report_removed: 'Report closed with removal', message_removed: 'Message removed' };
+
 export default function ModerationPanel() {
   const [room, setRoom] = useState<Room>('worker');
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [auditEvents, setAuditEvents] = useState<Array<{ id: string; action: string; actor_email: string; created_at: string }>>([]);
   const [setupWarning, setSetupWarning] = useState('');
   const [people, setPeople] = useState<{ workers: any[]; volunteers: any[] }>({ workers: [], volunteers: [] });
   const [notice, setNotice] = useState('');
@@ -23,7 +26,7 @@ export default function ModerationPanel() {
     const response = await fetch(`/api/admin/moderation?room=${room}`, { cache: 'no-store' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Room messages are unavailable.');
-    setMessages(result.messages || []); setReports(result.reports || []); setSetupWarning(result.setupWarning || '');
+    setMessages(result.messages || []); setReports(result.reports || []); setAuditEvents(result.auditEvents || []); setSetupWarning(result.setupWarning || '');
   }, [room]);
   const loadPeople = useCallback(async () => {
     const response = await fetch('/api/admin/overview', { cache: 'no-store' });
@@ -70,6 +73,16 @@ export default function ModerationPanel() {
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="rounded-3xl border border-[#d9d6ce] bg-white p-6">
+        <h3 className="text-lg font-black">Moderation log</h3>
+        <p className="mt-1 text-xs text-[#66716a]">Recent pins, removals and dismissals in the selected room. Messages are not copied here.</p>
+        {auditEvents.length === 0 ? <p className="mt-3 text-sm text-[#66716a]">No moderation actions recorded for this room yet.</p> : (
+          <ul className="mt-3 divide-y divide-[#ece8df] text-sm">
+            {auditEvents.map((event) => <li key={event.id} className="flex flex-wrap justify-between gap-2 py-2"><span className="font-bold">{AUDIT_LABELS[event.action] || event.action}</span><span className="text-xs text-[#66716a]">{event.actor_email} · {when(event.created_at)}</span></li>)}
+          </ul>
+        )}
       </section>
 
       <section className="rounded-3xl border border-[#d9d6ce] bg-white p-6">

@@ -17,9 +17,19 @@ export async function GET(request: Request) {
   if (!worker.data || worker.data.status !== 'active' || worker.data.onboarding_status !== 'completed') return NextResponse.json({ error: 'Complete HMSI onboarding to access the worker workspace.' }, { status: 403 });
   const assignments = await admin.from('work_assignments').select('id,title,description,kind,status,due_at,fundraiser_id,completion_note,review_note,submitted_at,completed_at,created_at,updated_at').eq('assigned_worker_id', session.workerId).eq('is_deleted', false).order('due_at', { ascending: true, nullsFirst: false }).limit(100);
   if (assignments.error) return NextResponse.json({ error: 'Assignments are temporarily unavailable.' }, { status: 503 });
+  // Handoff notes from earlier reassignments. If they cannot be read, the workspace still loads without them.
+  const assignmentIds = (assignments.data || []).map((item) => item.id);
+  const handoffs = assignmentIds.length
+    ? await admin.from('work_assignment_events').select('assignment_id,note,created_at').in('assignment_id', assignmentIds).eq('action', 'handoff').order('created_at', { ascending: false }).limit(200)
+    : { data: [], error: null };
+  const handoffNotes = handoffs.error ? [] : (handoffs.data || []);
+  const assignmentsWithNotes = (assignments.data || []).map((item) => ({
+    ...item,
+    handoff_notes: handoffNotes.filter((event) => event.assignment_id === item.id && event.note).map((event) => ({ note: event.note, created_at: event.created_at })),
+  }));
   const sponsorships = await admin.from('sponsorship_requests').select('id,title,budget_ngn,status,created_at,paid_at').eq('requester_email', session.email).order('created_at', { ascending: false }).limit(50);
   if (sponsorships.error) return NextResponse.json({ error: 'Sponsored placements are temporarily unavailable.' }, { status: 503 });
-  return NextResponse.json({ worker: worker.data, assignments: assignments.data || [], sponsorships: sponsorships.data || [] });
+  return NextResponse.json({ worker: worker.data, assignments: assignmentsWithNotes, sponsorships: sponsorships.data || [] });
 }
 
 export async function PATCH(request: Request) {
