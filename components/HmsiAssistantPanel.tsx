@@ -8,8 +8,14 @@ type Version = { id: string; version: number; content: string; change_summary: s
 type AuditLog = { id: string; action: string; actor_email: string; document_id: string | null; created_at: string };
 
 async function readJson(response: Response) {
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'The HMSI Assistant request failed.');
+  const text = await response.text().catch(() => '');
+  let result: any = {};
+  try { result = text ? JSON.parse(text) : {}; } catch { result = {}; }
+  if (!response.ok) {
+    // Show the real status so gateway timeouts (non-JSON bodies) are distinguishable from app errors.
+    const detail = result.error || (text ? 'The server returned an unreadable error.' : 'The server returned an empty error.');
+    throw new Error(`${detail} (HTTP ${response.status})`);
+  }
   return result;
 }
 

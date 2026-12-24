@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createManusAssistantTask, getAssistantAdminEmail, getAssistantSupabase, limitDocumentContent, limitPrompt, recordAssistantAudit } from '../../../../../lib/hmsiAssistant';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });

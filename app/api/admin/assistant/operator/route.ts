@@ -3,6 +3,8 @@ import { createManusAssistantTask, GeminiServiceError, getAssistantAdminEmail, g
 import { getOperatorContext, operatorPrompt, operatorSchema } from '../../../../../lib/hmsiOperator';
 
 export const runtime = 'nodejs';
+// Context queries plus a Gemini call (up to 30s) can exceed short default function limits.
+export const maxDuration = 60;
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 
 const allowedActionTypes = ['none', 'reply_email', 'newsletter', 'publication', 'volunteer_room_post', 'worker_room_post'];
