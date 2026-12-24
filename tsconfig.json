@@ -32,6 +32,7 @@
   ],
   "exclude": [
     "node_modules",
-    "docs/reference-volunteer-assignment-api/**/*.ts"
+    "docs/reference-volunteer-assignment-api/**/*.ts",
+    "supabase/functions/**"
   ]
 }
