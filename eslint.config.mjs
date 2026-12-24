@@ -8,6 +8,8 @@ export default defineConfig([
     'node_modules/**',
     'public/**',
     'coverage/**',
+    // Supabase Edge Functions run on Deno with npm: and Deno.* imports; they are not part of the Next.js build.
+    'supabase/functions/**',
   ]),
   {
     rules: {
