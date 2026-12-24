@@ -5,6 +5,19 @@ import { getSupabaseAdmin } from '../../../../../../lib/supabaseAdmin';
 export const runtime = 'nodejs';
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 
+/** The reporter's own reports and their outcomes. Reviewer identities and the reported person are not returned. */
+export async function GET(request: Request, { params }: { params: Promise<{ role: string }> }) {
+  const { role } = await params;
+  const access = await authorizeRoleRoom(request, role);
+  if ('error' in access) return access.error;
+  if (access.isAdmin) return NextResponse.json({ reports: [] }, { headers: { 'Cache-Control': 'no-store' } });
+  const admin = getSupabaseAdmin();
+  if (!admin) return error('Room service is unavailable.', 503);
+  const result = await admin.from('role_room_message_reports').select('id,status,reason,created_at,reviewed_at').eq('room_role', access.role).eq('reporter_auth_user_id', access.identity.authUserId).order('created_at', { ascending: false }).limit(20);
+  if (result.error) return error('Your reports are unavailable.', 503);
+  return NextResponse.json({ reports: result.data || [] }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 /** Report a message in the reporter's own room to HMSI administrators. */
 export async function POST(request: Request, { params }: { params: Promise<{ role: string }> }) {
   const { role } = await params;
