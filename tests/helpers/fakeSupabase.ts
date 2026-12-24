@@ -49,6 +49,8 @@ export function fakeSupabase(tables: Record<string, Row[]>, users: Record<string
       in: (column: string, values: unknown[]) => (filters.push((row) => values.includes(row[column])), query),
       neq: (column: string, value: unknown) => (filters.push((row) => row[column] != null && row[column] !== value), query),
       gte: (column: string, value: string) => (filters.push((row) => row[column] >= value), query),
+      // Supports .not(column, 'is', null), used to find pinned rows.
+      not: (column: string, operator: string, value: unknown) => (filters.push((row) => !(operator === 'is' && value === null) || row[column] != null), query),
       ilike: (column: string, pattern: string) => {
         const regex = new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 'i');
         return (filters.push((row) => regex.test(row[column])), query);
