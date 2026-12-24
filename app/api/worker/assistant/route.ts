@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 // Worker assistance runs in the Supabase Edge Function `worker-assistant`.
 // The Gemini key and the audit writes live in Supabase; this route only forwards the
