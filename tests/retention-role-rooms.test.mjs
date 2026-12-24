@@ -94,5 +94,5 @@ test('role rooms require a matching active portal identity and use role-scoped p
   assert.match(roleRoom, /Worker Operations & Daily Activities/);
   assert.match(roleRoom, /Volunteer Community Room/);
   assert.match(roleRoom, /HMSI Member Lounge/);
-  assert.match(roleRoom, /15_000/);
+  assert.match(roleRoom, /5_000/);
 });

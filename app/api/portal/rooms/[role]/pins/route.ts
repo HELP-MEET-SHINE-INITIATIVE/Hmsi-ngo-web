@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { authorizeRoleRoom, ROOM_PIN_LIMIT } from '../../../../../../lib/roleRooms';
+import { authorizeRoleRoom, recordRoomAudit, ROOM_PIN_LIMIT } from '../../../../../../lib/roleRooms';
 import { getSupabaseAdmin } from '../../../../../../lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -30,5 +30,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ro
   const updated = await admin.from('role_room_messages').update(update).eq('id', messageId).eq('room_role', access.role).select('id').maybeSingle();
   if (updated.error) return error('The notice could not be updated.', 503);
   if (!updated.data) return error('This message is no longer in the room.', 404);
+  await recordRoomAudit(admin, { room: access.role, action: body.pinned ? 'notice_pinned' : 'notice_unpinned', actorEmail: access.adminEmail || 'unknown', messageId });
   return NextResponse.json({ pinned: body.pinned }, { headers: NO_STORE });
 }

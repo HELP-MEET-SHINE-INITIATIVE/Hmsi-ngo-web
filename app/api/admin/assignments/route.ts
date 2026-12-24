@@ -112,6 +112,7 @@ export async function PATCH(request: Request) {
     const current = await admin.from('work_assignments').select('id,status,assigned_worker_id').eq('id', id).eq('is_deleted', false).maybeSingle();
     if (current.error || !current.data) return error('Assignment was not found.', 404);
     const reviewNote = String(body.reviewNote || body.adminNote || '').trim().slice(0, 4000) || null;
+    const handoffNote = String(body.handoffNote || '').trim().slice(0, 1000) || null;
     if (current.data.status === 'submitted' && !['submitted', 'completed', 'cancelled'].includes(status)) return error('Submitted work can only remain submitted, be approved, or be cancelled.', 409);
     if (status === 'completed' && current.data.status !== 'submitted') return error('A worker must submit the job before the administrator can approve it.', 409);
     if ((status === 'completed' || status === 'cancelled') && !reviewNote) return error('Add an administrator review note before approving or cancelling a job.');
@@ -126,6 +127,11 @@ export async function PATCH(request: Request) {
     const action = status === 'completed' ? 'approved' : status === 'cancelled' ? 'cancelled' : 'accepted';
     const auditEvent = await admin.from('work_assignment_events').insert({ assignment_id: id, actor_role: 'admin', actor_key: actor, action, note: reviewNote });
     if (auditEvent.error) console.warn('[Admin] Assignment audit event was not recorded.');
+    if (current.data.assigned_worker_id !== workerId) {
+      // A reassignment keeps its handoff note on the assignment history, where the new worker can read it.
+      const handoff = await admin.from('work_assignment_events').insert({ assignment_id: id, actor_role: 'admin', actor_key: actor, action: 'handoff', note: handoffNote });
+      if (handoff.error) console.warn('[Admin] Handoff note was not recorded.');
+    }
     return NextResponse.json({ assignment: updated.data }, { headers: NO_STORE });
   } catch (cause) {
     console.error('[Admin] Failed to update assignment:', cause instanceof Error ? cause.message : 'unknown');

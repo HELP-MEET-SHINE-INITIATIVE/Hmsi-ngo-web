@@ -33,6 +33,22 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
   const [topicFilter, setTopicFilter] = useState('all');
   const [composeTopic, setComposeTopic] = useState('general');
   const visibleMessages = topicFilter === 'all' ? messages : messages.filter((message) => message.topic === topicFilter);
+  // Unread state is kept per device. Sending a message counts as reading the room.
+  const [lastRead, setLastRead] = useState<string | null>(null);
+  const lastReadKey = `hmsi-room-last-read-${role}`;
+  const unreadCount = lastRead ? messages.filter((message) => message.created_at > lastRead).length : 0;
+  const markRead = useCallback(() => {
+    const now = new Date().toISOString();
+    try { window.localStorage.setItem(lastReadKey, now); } catch { /* storage may be blocked; the count stays until the next read */ }
+    setLastRead(now);
+  }, [lastReadKey]);
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = window.localStorage.getItem(lastReadKey); } catch { stored = null; }
+    // First visit on this device: start from now, so the room does not show its whole history as unread.
+    if (!stored) { markRead(); return; }
+    setLastRead(stored);
+  }, [lastReadKey, markRead]);
 
   const roomFetch = useCallback((url: string, init: RequestInit = {}) => {
     if (!isAdmin) return portalFetch(url, init);
@@ -57,8 +73,11 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
   useEffect(() => {
     if (signedOut) return;
     void load().catch((cause) => setLoadError(cause instanceof Error ? cause.message : 'The room is unavailable.'));
-    const timer = window.setInterval(() => void load().catch(() => undefined), 15_000);
-    return () => window.clearInterval(timer);
+    // Refresh every 5 seconds while the tab is visible, and as soon as it becomes visible again.
+    const refresh = () => { if (document.visibilityState === 'visible') void load().catch(() => undefined); };
+    const timer = window.setInterval(refresh, 5_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [load, signedOut]);
 
   async function send(event: FormEvent) {
@@ -70,7 +89,7 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
       if (response.status === 401) { setSignedOut(true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The message could not be sent.');
-      setMessages((current) => [...current, data.message]); setContent('');
+      setMessages((current) => [...current, data.message]); setContent(''); markRead();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The message could not be sent.'); } finally { setSending(false); }
   }
 
@@ -118,6 +137,12 @@ export default function RoleRoom({ role, isAdmin = false }: { role: Role; isAdmi
         {signedOut && <p role="alert" className="mt-5 rounded-2xl border border-[#e1ad45]/40 bg-[#fff8e8] p-4 text-sm text-[#7a5b16]">Your session has ended. <Link href={isAdmin ? '/hmsi-control' : '/login'} className="font-black underline">{isAdmin ? 'Sign in to admin control' : 'Sign in again'}</Link> to keep using this room.</p>}
         {!signedOut && (error || loadError) && <p role="alert" className="mt-5 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error || loadError}</p>}
         {notice && <p role="status" className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">{notice}</p>}
+        {unreadCount > 0 && (
+          <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#e9f0e9] p-4 text-sm font-bold text-[#1e5b49]">
+            <span>{unreadCount} new message{unreadCount === 1 ? '' : 's'} since you last read this room</span>
+            <button type="button" onClick={markRead} className="rounded-full border border-[#1e5b49] px-4 py-2 text-xs font-black uppercase tracking-widest text-[#1e5b49]">Mark as read</button>
+          </div>
+        )}
         {pinned.length > 0 && (
           <section aria-label="Pinned announcements" className="mt-8 space-y-3 rounded-3xl border border-[#1e5b49]/30 bg-[#e9f0e9] p-5">
             <p className="text-xs font-black uppercase tracking-[0.18em] text-[#1e5b49]">Pinned announcements</p>

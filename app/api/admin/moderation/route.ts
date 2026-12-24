@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminEmailFromCookie } from '../../../../lib/adminSession';
 import { hasSameOrigin } from '../../../../lib/editorialAdmin';
-import { isRoomRole } from '../../../../lib/roleRooms';
+import { isRoomRole, recordRoomAudit } from '../../../../lib/roleRooms';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -16,12 +16,13 @@ export async function GET(request: Request) {
   if (!isRoomRole(room)) return error('Room not found.', 404);
   const admin = getSupabaseAdmin();
   if (!admin) return error('Supabase is not configured on the server.', 503);
-  const [messages, reports] = await Promise.all([
+  const [messages, reports, audit] = await Promise.all([
     admin.from('role_room_messages').select('id,room_role,author_name,content,created_at').eq('room_role', room).order('created_at', { ascending: false }).limit(100),
     admin.from('role_room_message_reports').select('id,message_id,room_role,message_author_name,message_content,message_created_at,reporter_name,reason,created_at').eq('status', 'pending').order('created_at', { ascending: false }).limit(200),
+    admin.from('role_room_audit_events').select('id,action,actor_email,created_at').eq('room_role', room).order('created_at', { ascending: false }).limit(50),
   ]);
   if (messages.error) return error('Room messages are unavailable. Run supabase/retention_role_rooms_patch.sql in the Supabase SQL Editor.', 503);
-  return NextResponse.json({ room, messages: messages.data || [], reports: reports.data || [], setupWarning: reports.error ? `Reports and message removal are not available yet. ${SETUP_HINT}` : null }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ room, messages: messages.data || [], reports: reports.data || [], auditEvents: audit.error ? [] : (audit.data || []), setupWarning: reports.error ? `Reports and message removal are not available yet. ${SETUP_HINT}` : null }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PATCH(request: Request) {
@@ -36,9 +37,10 @@ export async function PATCH(request: Request) {
   if (body.action === 'dismiss_report') {
     const reportId = typeof body.reportId === 'string' ? body.reportId.trim() : '';
     if (!reportId) return error('A report is required.');
-    const dismissed = await admin.from('role_room_message_reports').update({ status: 'dismissed', ...review }).eq('id', reportId).eq('status', 'pending').select('id');
+    const dismissed = await admin.from('role_room_message_reports').update({ status: 'dismissed', ...review }).eq('id', reportId).eq('status', 'pending').select('id,room_role');
     if (dismissed.error) return error('The report could not be updated.', 503);
     if (!dismissed.data?.length) return error('This report has already been reviewed.', 409);
+    await recordRoomAudit(admin, { room: dismissed.data[0].room_role, action: 'report_dismissed', actorEmail: adminEmail, messageId: null });
     return NextResponse.json({ dismissed: true }, { headers: NO_STORE });
   }
 
@@ -95,6 +97,7 @@ export async function PATCH(request: Request) {
         console.error('[Admin] Removed message but failed to close pending reports:', closed.error);
       }
     }
+    await recordRoomAudit(admin, { room: message.data.room_role, action: 'message_removed', actorEmail: adminEmail, messageId });
     return NextResponse.json({ removed: true }, { headers: NO_STORE });
   }
 
