@@ -130,25 +130,59 @@ function parseStructured(text: string, schema: JsonSchema) {
   }
 }
 
+/** Error from the Gemini call. `status` is the HTTP status to return to the browser. */
+export class GeminiServiceError extends Error {
+  constructor(message: string, public status: number) { super(message); this.name = 'GeminiServiceError'; }
+}
+
+const LOG_ERROR_MAX = 300;
+
 async function geminiRequest(input: { prompt: string; structuredOutputSchema?: Record<string, unknown> }) {
   const apiKey = getGeminiApiKey();
-  if (!apiKey) throw new Error('GEMINI_API_KEY is not configured on the HMSI server.');
-  const response = await fetch(`${GEMINI_API_BASE}/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: limitPrompt(input.prompt) }] }],
-      generationConfig: {
-        temperature: 0.2,
-        ...(input.structuredOutputSchema ? { responseMimeType: 'application/json', responseSchema: schemaForGemini(input.structuredOutputSchema) } : {}),
-      },
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const payload = await response.json().catch(() => ({})) as GeminiResponse;
-  if (!response.ok || payload.error) throw new Error(payload.error?.message || `Gemini API request failed (${response.status}).`);
+  if (!apiKey) throw new GeminiServiceError('GEMINI_API_KEY is not configured on the HMSI server.', 503);
+
+  // The key goes in a header, not the URL, so it cannot end up in URL-based logs.
+  let response: Response;
+  try {
+    response = await fetch(`${GEMINI_API_BASE}/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: limitPrompt(input.prompt) }] }],
+        generationConfig: {
+          temperature: 0.2,
+          ...(input.structuredOutputSchema ? { responseMimeType: 'application/json', responseSchema: schemaForGemini(input.structuredOutputSchema) } : {}),
+        },
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (cause) {
+    console.error('[hmsi-assistant] Gemini request did not complete', { model: GEMINI_MODEL, reason: cause instanceof Error ? cause.name : 'unknown' });
+    throw new GeminiServiceError('Gemini Assistant could not be reached. Please try again.', 503);
+  }
+
+  const rawBody = await response.text().catch(() => '');
+  let payload = {} as GeminiResponse;
+  try { payload = rawBody ? JSON.parse(rawBody) as GeminiResponse : {}; } catch { payload = {}; }
+
+  if (!response.ok || payload.error) {
+    const upstreamMessage = payload.error?.message || rawBody || `status ${response.status}`;
+    console.error('[hmsi-assistant] Gemini returned an error', {
+      model: GEMINI_MODEL,
+      httpStatus: response.status,
+      message: upstreamMessage.slice(0, LOG_ERROR_MAX),
+    });
+    throw new GeminiServiceError(
+      `Gemini API request failed (${response.status}).`,
+      response.status === 429 ? 429 : 503,
+    );
+  }
+
   const text = extractGeminiText(payload);
-  if (!text) throw new Error('Gemini returned an empty response.');
+  if (!text) {
+    console.error('[hmsi-assistant] Gemini returned no text', { model: GEMINI_MODEL, httpStatus: response.status });
+    throw new GeminiServiceError('Gemini returned an empty response.', 502);
+  }
   return { text, structuredOutput: input.structuredOutputSchema ? parseStructured(text, input.structuredOutputSchema) : null };
 }
 
