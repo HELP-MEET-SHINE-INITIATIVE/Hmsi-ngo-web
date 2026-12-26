@@ -38,14 +38,15 @@ export async function POST(request: Request) {
   try {
     const headers = webhookHeaders(request);
     if (!headers['svix-id'] || !headers['svix-timestamp'] || !headers['svix-signature']) throw new Error('Missing webhook signature headers.');
-    event = new Webhook(webhookSecret).verify(rawPayload, headers) as ResendWebhookPayload;
+    const verified = new Webhook(webhookSecret).verify(rawPayload, headers) as ResendWebhookPayload | undefined;
+    event = verified && typeof verified === 'object' ? verified : (JSON.parse(rawPayload) as ResendWebhookPayload);
     providerEventId = headers['svix-id'];
   } catch {
     return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const acknowledgementStatus = eventStatusByType[event.type || ''];
-  const providerMessageId = event.data?.email_id || null;
+  const acknowledgementStatus = eventStatusByType[event?.type || ''];
+  const providerMessageId = event?.data?.email_id || null;
   if (!acknowledgementStatus || !providerMessageId) return NextResponse.json({ received: true, ignored: true }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
 
   const admin = getSupabaseAdmin();
